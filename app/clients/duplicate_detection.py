@@ -25,6 +25,8 @@ class ConflictLevel(StrEnum):
 
 @dataclass(frozen=True)
 class DuplicateProbe:
+    """待判重的字段值；None 表示本次没有改这个字段，不参与比对。"""
+
     company_name: str | None = None
     uscc: str | None = None
     contact_mobile: str | None = None
@@ -36,7 +38,6 @@ class DuplicateCheckResult:
     matched_lead_ids: tuple[uuid.UUID, ...] = ()
     reason: str | None = None
 
-
 class DuplicateDetectorBase(Protocol):
     def check(
         self, session, *, org_id: uuid.UUID, exclude_lead_id: uuid.UUID | None, probe: DuplicateProbe
@@ -44,24 +45,30 @@ class DuplicateDetectorBase(Protocol):
 
 
 class LocalDuplicateDetector:
-    """默认实现：本地比对，不发任何外网请求。"""
+    """默认实现：本地比对，不发任何外网请求。逐字段计分，命中 >= 2 个不同字段才判强冲突。"""
 
     def check(self, session, *, org_id, exclude_lead_id, probe) -> DuplicateCheckResult:  # noqa: ANN001
-        stmt = select(Lead.id).where(Lead.org_id == org_id, Lead.deleted_at.is_(None))
+        fields = {
+            "uscc": probe.uscc,
+            "contact_mobile": probe.contact_mobile,
+            "company_name": probe.company_name,
+        }
+        active = {name: value for name, value in fields.items() if value}
+        if not active:
+            return DuplicateCheckResult(ConflictLevel.NONE)
+        stmt = select(Lead).where(Lead.org_id == org_id, Lead.deleted_at.is_(None))
         if exclude_lead_id is not None:
             stmt = stmt.where(Lead.id != exclude_lead_id)
-        conditions = []
-        if probe.uscc:
-            conditions.append(Lead.uscc == probe.uscc)
-        if probe.contact_mobile:
-            conditions.append(Lead.contact_mobile == probe.contact_mobile)
-        if probe.company_name:
-            conditions.append(Lead.company_name == probe.company_name)
-        if not conditions:
+        stmt = stmt.where(or_(*[getattr(Lead, name) == value for name, value in active.items()]))
+        scored = []
+        for row in session.execute(stmt).scalars():
+            hits = [name for name, value in active.items() if getattr(row, name) == value]
+            if hits:
+                scored.append((len(hits), row.id))
+        if not scored:
             return DuplicateCheckResult(ConflictLevel.NONE)
-        rows = list(session.execute(stmt.where(or_(*conditions))).scalars())
-        if not rows:
-            return DuplicateCheckResult(ConflictLevel.NONE)
-        if len(conditions) >= 2:
-            return DuplicateCheckResult(ConflictLevel.STRONG, tuple(rows), "多个字段与既有线索重复")
-        return DuplicateCheckResult(ConflictLevel.WEAK, tuple(rows), "单个字段与既有线索重复")
+        best = max(hits for hits, _ in scored)
+        matched = tuple(lead_id for hits, lead_id in sorted(scored, key=lambda x: (-x[0], str(x[1]))) if hits == best)
+        if best >= 2:
+            return DuplicateCheckResult(ConflictLevel.STRONG, matched, "同一线索命中 " + str(best) + " 个字段")
+        return DuplicateCheckResult(ConflictLevel.WEAK, matched, "同一线索命中 1 个字段")

@@ -16,6 +16,10 @@ if str(ROOT) not in sys.path:
 
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 
+# 测试用会话签名密钥：只用于本套件签发/校验令牌，不进入仓库其他位置
+IAM_TEST_SECRET = "conftest-test-session-secret-only"
+os.environ["IAM_SESSION_SECRET"] = IAM_TEST_SECRET
+
 if not TEST_URL:
     pytest.skip(
         "TEST_DATABASE_URL 未设置：本套件只接受真实 PostgreSQL 16 连接串，不回落 SQLite。"
@@ -34,7 +38,8 @@ from sqlalchemy import create_engine, delete, insert, text  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
 from app.clients.duplicate_detection import ConflictLevel, DuplicateCheckResult  # noqa: E402
-from app.deps import get_detector  # noqa: E402
+from app.deps import get_detector
+from app.iam import issue_session_token  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import Base, FollowUp, Lead, LeadChangeLog  # noqa: E402
 
@@ -74,7 +79,7 @@ def engine():
     yield eng
     Base.metadata.drop_all(eng)
     with eng.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        conn.execute(text("DROP TABLE IF EXISTS sales_lead_operation_logs, sales_lead_ownership_logs, sales_lead_follow_ups, sales_leads, alembic_version CASCADE"))
     eng.dispose()
 
 
@@ -114,13 +119,23 @@ def db(session_factory):
         yield s
 
 
-def headers(user_id, role, org_id=ORG_A, site_id=SITE_A) -> dict[str, str]:
-    return {
-        "X-User-Id": str(user_id),
-        "X-Role": role,
-        "X-Org-Id": str(org_id),
-        "X-Site-Id": str(site_id),
+def claims(user_id, role, org_id=ORG_A, site_id=SITE_A, **extra) -> dict:
+    payload = {
+        "sub": str(user_id),
+        "org": str(org_id),
+        "site": str(site_id),
+        "role": role,
+        "scopes": ["self"] if role == "consultant" else ["org"],
+        "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp()),
     }
+    payload.update(extra)
+    return payload
+
+
+def headers(user_id, role, org_id=ORG_A, site_id=SITE_A, **extra) -> dict[str, str]:
+    """只放一个已验签的会话令牌；X-User-Id / X-Role 这类身份头本服务不读。"""
+    token = issue_session_token(claims(user_id, role, org_id, site_id, **extra), IAM_TEST_SECRET)
+    return {"X-Session": token}
 
 
 HEADERS = {
@@ -188,5 +203,5 @@ def add_follow_up(db: Session, lead: Lead, *, minutes_ago: int, content: str = "
 
 __all__ = [
     "ORG_A", "ORG_B", "SITE_A", "SUPERVISOR", "OWNER_ROLE", "CONSULTANT_1", "CONSULTANT_2",
-    "HEADERS", "headers", "make_lead", "add_ownership_log", "add_follow_up", "insert",
+    "HEADERS", "headers", "claims", "IAM_TEST_SECRET", "make_lead", "add_ownership_log", "add_follow_up", "insert",
 ]

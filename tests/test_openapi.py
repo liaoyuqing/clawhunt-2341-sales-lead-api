@@ -1,4 +1,4 @@
-"""交付物：OpenAPI 描述与仓库内导出的 docs/openapi.json 必须一致。"""
+"""交付物：OpenAPI 描述与仓库内导出的 docs/openapi.json 必须一致（夹具已在导入时注入测试密钥）。"""
 from __future__ import annotations
 
 import json
@@ -33,3 +33,13 @@ def test_openapi_page_size_bound_documented():
     spec = create_app().openapi()
     p = [x for x in spec["paths"]["/api/sales/leads"]["get"]["parameters"] if x["name"] == "page_size"][0]
     assert p["schema"]["maximum"] == 100
+
+
+def test_openapi_declares_session_token_auth():
+    """身份只来自 X-Session 令牌：OpenAPI 里声明了该安全方案，且没有任何身份头参数。"""
+    spec = create_app().openapi()
+    schemes = spec["components"]["securitySchemes"]
+    assert schemes["SessionToken"]["type"] == "apiKey"
+    assert schemes["SessionToken"]["name"] == "X-Session"
+    header_params = {p["name"] for p in spec["paths"]["/api/sales/leads"]["get"]["parameters"]}
+    assert not {"X-User-Id", "X-Role", "X-Permissions"} & header_params

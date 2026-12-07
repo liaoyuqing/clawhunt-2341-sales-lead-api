@@ -4,16 +4,16 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Security
+from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import Session
 
 from ..clients.duplicate_detection import DuplicateDetectorBase
-from ..deps import Principal, get_current_principal, get_db, get_detector
+from ..deps import get_db, get_detector
 from ..domain import IntentSpaceType, LeadSourceChannel, LeadStage
+from ..iam import SESSION_HEADER, Principal, get_current_principal
 from ..schemas import (
     DeleteLeadResponse,
-    DuplicateConflictDetail,
-    DuplicateConflictEnvelope,
     LeadDetailResponse,
     LeadListResponse,
     LeadUpdateRequest,
@@ -23,7 +23,14 @@ from ..schemas import (
 from ..services import leads as svc
 from ..settings import SETTINGS
 
-router = APIRouter(prefix="/api/sales/leads", tags=["sales-leads"])
+# 只为在 OpenAPI 里声明鉴权方式；真正的校验在 get_current_principal 里做
+bearer_session = APIKeyHeader(name=SESSION_HEADER, scheme_name="SessionToken", auto_error=False)
+
+router = APIRouter(
+    prefix="/api/sales/leads",
+    tags=["sales-leads"],
+    dependencies=[Security(bearer_session)],
+)
 
 IsoDate = Annotated[datetime, Query(description="ISO 8601 时间，含时区")]
 
@@ -120,4 +127,3 @@ def delete_lead(
     db: Annotated[Session, Depends(get_db)],
 ) -> DeleteLeadResponse:
     return DeleteLeadResponse(**svc.delete_lead(db, principal, lead_id))
-

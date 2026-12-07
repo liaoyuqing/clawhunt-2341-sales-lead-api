@@ -208,7 +208,7 @@ def test_sort_stage_both_orders(client, dataset, order):
     resp = _get(client, sort_by="stage", order=order, page_size=100)
     assert resp.status_code == 200
     stages = [i["stage"] for i in resp.json()["items"]]
-    rank = {s: i for i, s in enumerate("new contacted visited intent contracting signed lost pool".split())}
+    rank = {s: i for i, s in enumerate("new contacted visited intent contracting signed lost closed_won closed_lost pool".split())}
     ranks = [rank[s] for s in stages]
     assert ranks == sorted(ranks, reverse=(order == "desc"))
     assert resp.json()["items"][0]["stage"] == ("new" if order == "asc" else "contracting")
@@ -287,18 +287,20 @@ def test_missing_identity_401(client, dataset):
 
 # ---------------- days_to_recycle 边界 ----------------
 @pytest.mark.parametrize(
-    ("stage", "age_days", "expected"),
+    ("case_id", "stage", "age_days", "expected"),
     [
-        ("contacted", 1.001, 6),  # 剩余略少于 6 天，向上取整仍是 6
-        ("contacted", 5.0, 2),    # 正好 2 天
-        ("contacted", 4.0, 3),
-        ("contacted", 6.5, 1),    # 不足 1 天向上取整为 1
-        ("contracting", 2.0, None),  # 不给回收的阶段
-        ("signed", 2.0, None),
-        ("pool", 2.0, None),
+        ("remaining-2-days", "contacted", 5.0, 2),   # 正好剩 2 天
+        ("remaining-3-days", "contacted", 4.0, 3),   # 正好剩 3 天
+        ("just-under-6-days", "contacted", 1.001, 6),
+        ("under-1-day-ceil-to-1", "contacted", 6.5, 1),  # 不足 1 天向上取整为 1
+        ("contracting-null", "contracting", 2.0, None),  # 签约中：不参与回收
+        ("closed-won-null", "closed_won", 2.0, None),
+        ("closed-lost-null", "closed_lost", 2.0, None),
+        ("pool-null", "pool", 2.0, None),  # 公海：无归属人，不参与回收
     ],
+    ids=lambda v: v if isinstance(v, str) else "",
 )
-def test_days_to_recycle_boundaries(client, db, stage, age_days, expected):
+def test_days_to_recycle_boundaries(case_id, client, db, stage, age_days, expected):
     now = datetime.now(UTC)
     lead = make_lead(db, company_name=f"回收边界-{stage}-{age_days}", owner_id=None if stage == "pool" else CONSULTANT_1,
                      stage=stage, stage_entered_at=now - timedelta(days=age_days))

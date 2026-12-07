@@ -21,7 +21,7 @@ def days_to_recycle(
 ) -> int | None:
     if not is_recyclable(stage, owner_id):
         return None
-    remaining = recycle_deadline(stage_entered_at, window_days) - now
+    remaining = recycle_deadline(stage_entered_at, window_days) - now  # 距自动回收剩余的真实时长
     return -(-int(remaining.total_seconds()) // 86400)
 
 

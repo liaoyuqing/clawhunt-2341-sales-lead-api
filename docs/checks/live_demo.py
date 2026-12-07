@@ -25,6 +25,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.clients.duplicate_detection import ConflictLevel  # noqa: E402
 from app.deps import get_detector  # noqa: E402
+from app.iam import issue_session_token  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import FollowUp, LeadChangeLog, Lead  # noqa: E402
 from tests.conftest import ScriptedDetector, make_lead  # noqa: E402
@@ -37,8 +38,16 @@ C1 = uuid.UUID("55555555-5555-4555-8555-555555555555")
 C2 = uuid.UUID("66666666-6666-4666-8666-666666666666")
 
 
+# 演示用会话密钥：只在本进程内签发令牌，真实环境由 S2-IAM 用 IAM_SESSION_SECRET 签发
+DEMO_SECRET = "live-demo-session-secret-local-only"
+os.environ["IAM_SESSION_SECRET"] = DEMO_SECRET
+
+
 def hdr(uid, role):
-    return {"X-User-Id": str(uid), "X-Role": role, "X-Org-Id": str(ORG), "X-Site-Id": str(SITE)}
+    claims = {"sub": str(uid), "org": str(ORG), "site": str(SITE), "role": role,
+              "scopes": ["self"] if role == "consultant" else ["org"],
+              "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp())}
+    return {"X-Session": issue_session_token(claims, DEMO_SECRET)}
 
 
 def line(tag, **kv):
@@ -113,6 +122,15 @@ def main() -> int:
         body = r.json()
         line("[AC1-filter]", param=name, query=params, status=r.status_code,
              total=body.get("total"), companies=[i["company_name"] for i in body.get("items", [])])
+
+    # 伪造身份头：顾问带上 supervisor 角色头依然按顾问处理
+    forged = dict(hdr(C1, "consultant"))
+    forged.update({"X-Role": "supervisor", "X-Permissions": "org", "X-User-Id": str(SUP)})
+    r = client.delete(f"/api/sales/leads/{a1_id}", headers=forged)
+    line("[IAM-forged-header]", status=r.status_code, detail=r.json()["detail"])
+    forged_bad = {"X-Session": issue_session_token({"sub": str(C1), "org": str(ORG), "role": "supervisor"}, "wrong-secret")}
+    r = client.delete(f"/api/sales/leads/{a1_id}", headers=forged_bad)
+    line("[IAM-forged-token]", status=r.status_code, detail=r.json()["detail"])
 
     r = get({"owner_id": str(C2)}, C1, "consultant")
     line("[AC1-filter-owner_id-consultant]", status=r.status_code, detail=r.json()["detail"])

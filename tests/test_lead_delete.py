@@ -1,13 +1,19 @@
 """DELETE：顾问 403、主管软删除 + 操作日志、删除后列表与详情不可见。"""
 from __future__ import annotations
 
+import base64
+import json
 from datetime import UTC, datetime
 
+import pytest
 from sqlalchemy import select
 
+from app.iam import SECRET_ENV as IAM_SESSION_SECRET_ENV
+from app.iam import SessionSecretMissing, issue_session_token
+from app.main import create_app
 from app.models import Lead, LeadChangeLog, OperationLog
 
-from .conftest import CONSULTANT_1, HEADERS, make_lead
+from .conftest import CONSULTANT_1, HEADERS, IAM_TEST_SECRET, claims, make_lead
 
 
 def test_delete_by_consultant_403(client, db):
@@ -78,3 +84,50 @@ def test_updated_at_refreshed_on_delete(client, db):
     row = db.get(Lead, lead.id)
     assert row.updated_at >= row.created_at
     assert row.deleted_at >= before.replace(microsecond=0)
+
+def test_client_role_header_is_ignored(client, db):
+    """A: 客户端自报身份头无效——顾问带上 supervisor 角色头，删线索仍是 403。"""
+    lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
+    forged = dict(HEADERS["consultant_1"]())
+    forged.update({"X-User-Id": "00000000-0000-4000-8000-0000000000aa", "X-Role": "supervisor",
+                   "X-Org-Id": "00000000-0000-4000-8000-0000000000bb", "X-Permissions": "lead:delete"})
+    resp = client.delete(f"/api/sales/leads/{lead.id}", headers=forged)
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["detail"] == "仅主管与会所负责人可删除线索"
+    db.expire_all()
+    assert db.get(Lead, lead.id).deleted_at is None
+
+
+def test_forged_session_rejected(client, db):
+    """A: 令牌签名对不上（换密钥签发）一律 401，不进业务逻辑。"""
+    lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
+    forged = issue_session_token(claims(CONSULTANT_1, "supervisor"), "attacker-guessed-secret")
+    resp = client.delete(f"/api/sales/leads/{lead.id}", headers={"X-Session": forged})
+    assert resp.status_code == 401
+    assert "签名" in resp.json()["detail"]
+    db.expire_all()
+    assert db.get(Lead, lead.id).deleted_at is None
+
+
+def test_expired_session_rejected(client, db):
+    """A: 过期令牌 401。"""
+    lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
+    stale = issue_session_token(claims(CONSULTANT_1, "supervisor", exp=int(datetime.now(UTC).timestamp()) - 60), IAM_TEST_SECRET)
+    assert client.delete(f"/api/sales/leads/{lead.id}", headers={"X-Session": stale}).status_code == 401
+
+
+def test_tampered_payload_rejected(client, db):
+    """A: 改载荷（把顾问改成主管）而沿用旧签名 → 401。"""
+    lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
+    token = HEADERS["consultant_1"]()["X-Session"]
+    head, payload, sig = token.split(".")
+    escalated = base64.urlsafe_b64encode(json.dumps(claims(CONSULTANT_1, "supervisor")).encode()).rstrip(b"=").decode()
+    resp = client.delete(f"/api/sales/leads/{lead.id}", headers={"X-Session": f"{head}.{escalated}.{sig}"})
+    assert resp.status_code == 401
+
+
+def test_app_refuses_to_start_without_secret(monkeypatch):
+    """A: 没有 IAM_SESSION_SECRET 时拒绝启动，不提供默认密钥。"""
+    monkeypatch.delenv(IAM_SESSION_SECRET_ENV, raising=False)
+    with pytest.raises(SessionSecretMissing):
+        create_app()

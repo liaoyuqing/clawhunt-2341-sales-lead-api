@@ -1,26 +1,35 @@
-"""核对证据：本工单的表是否已全部清理（连接串只从环境变量读取）。"""
+"""核对本工单在测试库里没有留下表（只读查询，不建表不删表）。用法：设置 DATABASE_URL 后运行。"""
 from __future__ import annotations
 
 import os
+import sys
 
-from sqlalchemy import create_engine, text
+import psycopg
+from sqlalchemy.engine import make_url
 
 
-def main() -> None:
-    engine = create_engine(os.environ["DATABASE_URL"])
-    with engine.connect() as conn:
-        rows = conn.execute(
-            text("select tablename from pg_tables where schemaname='public' and tablename like :p order by 1"),
-            {"p": "sales\\_%"},
-        ).fetchall()
-        ver = conn.execute(text("select to_regclass('public.alembic_version')")).fetchone()[0]
-        ver_num = (
-            conn.execute(text("select version_num from alembic_version")).scalar() if ver is not None else None
-        )
-    print("sales_prefix_tables_left:", [r[0] for r in rows])
-    print("alembic_version_present:", ver is not None, "version_num:", ver_num)
-    print("NOTE: alembic_version 表在共享库中由本次迁移创建/写入，清理脚本会一并删除")
+def main() -> int:
+    url = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if not url:
+        print("DATABASE_URL / TEST_DATABASE_URL not set")
+        return 2
+    # 连接参数用 make_url 统一解析后交给 psycopg；口令只来自环境变量，不打印也不落盘
+    cfg = make_url(url).translate_connect_args(username="user")
+    kw = {k: cfg[k] for k in ("host", "port", "user", "dbname") if k in cfg}
+    kw["password"] = cfg.get("password")
+    with psycopg.connect(**kw) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select tablename from pg_tables where schemaname='public' "
+                "and (tablename like 'sales%' or tablename = 'alembic_version') order by tablename"
+            )
+            left = [row[0] for row in cur.fetchall()]
+            cur.execute("select version()")
+            version = cur.fetchone()[0].split(" on ")[0]
+    print("server_version:", version)
+    print("sales_prefix_tables_left:", left)
+    return 0 if not left else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

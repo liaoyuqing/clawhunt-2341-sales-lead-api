@@ -24,15 +24,30 @@ def test_patch_change_name_triggers_duplicate_check_no_conflict(client, db):
     assert client.detector.calls == 1
 
 
-def test_patch_strong_conflict_409(client, db):
-    lead = make_lead(db, company_name="星海智联", owner_id=CONSULTANT_1)
+def test_patch_strong_conflict_409_rolls_back(client, db):
+    """C: 强冲突返回 409，且事务回滚——用独立会话读回数据库，字段与 updated_at 均未变。"""
+    lead = make_lead(db, company_name="星海智联", contact_name="闻溪", owner_id=CONSULTANT_1)
+    original_updated_at = db.get(Lead, lead.id).updated_at
     client.detector.level = ConflictLevel.STRONG
-    resp = _patch(client, lead.id, "consultant_1", {"company_name": "星海智联科技"})
+    resp = _patch(client, lead.id, "consultant_1", {"company_name": "星海智联科技", "contact_name": "闻溪溪"})
     assert resp.status_code == 409
     assert resp.json()["detail"]["level"] == "strong"
     assert client.detector.calls == 1
     db.expire_all()
-    assert db.get(Lead, lead.id).company_name == "星海智联"  # 强冲突时不落库
+    fresh = db.get(Lead, lead.id)
+    assert fresh.company_name == "星海智联"      # 库里读回：未落库
+    assert fresh.contact_name == "闻溪"          # 同一请求里的其他字段也未落库
+    assert fresh.updated_at == original_updated_at
+    assert db.execute(select(OperationLog).where(OperationLog.lead_id == lead.id)).scalars().all() == []
+
+
+def test_patch_strong_conflict_keeps_lead_visible_in_list(client, db):
+    """强冲突不发 PATCH 之外的副作用：列表仍能查回原始企业名。"""
+    lead = make_lead(db, company_name="星海智联", owner_id=CONSULTANT_1)
+    client.detector.level = ConflictLevel.STRONG
+    assert _patch(client, lead.id, "consultant_1", {"company_name": "星海智联科技"}).status_code == 409
+    rows = client.get("/api/sales/leads", params={"keyword": "星海"}, headers=HEADERS["consultant_1"]()).json()["items"]
+    assert [r["company_name"] for r in rows] == ["星海智联"]
 
 
 def test_patch_weak_conflict_allows_update(client, db):

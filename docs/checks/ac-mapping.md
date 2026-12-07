@@ -1,6 +1,6 @@
 # AC × 用例 × 证据 对照表（pid 2341）
 
-证据文件均在仓库 `docs/checks/` 下：`pytest-verbose.log`（全量用例）、`ac-live.log`（真实 PG16 上的接口实测）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
+证据文件均在仓库 `docs/checks/` 下：`pytest-verbose.log`（全量 89 passed）、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log`、`pytest-delete-patch.log`（定向输出）、`ac-live.log`（真实 PG16 上的接口实测）、`behavior-notes.md`（判定口径）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
 
 ## AC1 每个筛选条件至少 1 个用例
 
@@ -21,7 +21,7 @@
 | 数据范围（换角色结果集变化） | `test_scope_role_switch_changes_result_set` / `test_scope_consultant_sees_only_own` / `test_scope_org_isolation` / `test_missing_identity_401` | 顾问 3 条 ⊂ 主管 6 条；跨组织不可见；无身份 401 |
 | 排序 | `test_sort_registered_at_both_orders[2]` / `test_sort_stage_both_orders[2]` / `test_sort_last_follow_up_asc_nulls_last` / `test_sort_last_follow_up_desc` / `test_sort_invalid_field_422` | 升/降序完全匹配；NULLS LAST；非法字段 422 |
 | 分页 | `test_pagination_slices` / `test_page_zero_422` | 页码切片无重叠、total_pages 正确 |
-| `days_to_recycle` | `test_days_to_recycle_boundaries[7 组]` / `test_days_to_recycle_contracting_and_pool_in_list` / `test_recycle_pure_function_edges` | 6/2/3/1 天边界；contracting/signed/公海为 null |
+| `days_to_recycle` | `test_days_to_recycle_boundaries[8 组：remaining-2-days / remaining-3-days / just-under-6-days / under-1-day-ceil-to-1 / contracting-null / closed-won-null / closed-lost-null / pool-null]` / `test_days_to_recycle_contracting_and_pool_in_list` / `test_recycle_pure_function_edges` | 剩 2 天=2、剩 3 天=3、不足 1 天=1；contracting、closed_won、closed_lost、公海均为 null |
 
 ## AC2 PATCH 改 registered_at 或 stage 返回 422
 
@@ -33,7 +33,9 @@
 | `test_patch_does_not_accept_stage_even_if_null` | 传 null 也 422 |
 | `test_patch_immutable_alongside_valid_field_422` | 与合法字段同传仍 422，且不落库 |
 | `test_patch_unknown_field_422` / `test_patch_empty_body_422` / `test_patch_invalid_mobile_422` | 未知字段、空体、手机号格式错均 422 |
-| `test_patch_strong_conflict_409` / `test_patch_weak_conflict_allows_update` | 撞单检测强冲突 409、弱冲突放行 |
+| `test_patch_strong_conflict_409_rolls_back` | 409 且事务回滚：另一会话读回 company_name / contact_name / updated_at 均未变、无操作日志 |
+| `test_patch_strong_conflict_keeps_lead_visible_in_list` | 强冲突后列表仍返回原企业名 |
+| `test_patch_weak_conflict_allows_update` | 弱冲突 200，duplicate_check=weak，字段落库 |
 | `test_patch_change_name_triggers_duplicate_check_no_conflict` / `test_patch_uscc_triggers_check` / `test_patch_non_duplicate_field_skips_check` | 仅三个字段触发检测 |
 | `test_patch_other_consultant_404` / `test_patch_writes_operation_log` / `test_patch_without_change_keeps_updated_at` | 数据范围生效、写操作日志、无变化不改 updated_at |
 
@@ -48,6 +50,17 @@
 | `test_deleted_lead_hidden_from_list_and_detail` | 删除后列表不含、详情 404、重复删除 404 |
 | `test_delete_unknown_404` / `test_delete_without_identity_401` / `test_updated_at_refreshed_on_delete` | 边界 |
 
+## 身份与数据范围（S2-IAM 接口桩，lead 预检整改项 A）
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_client_role_header_is_ignored` | 顾问带 `X-Role: supervisor`、`X-Permissions`、改 `X-User-Id` 后删线索仍 403，库里未删除 |
+| `test_forged_session_rejected` | 换密钥签发的令牌 401「会话令牌签名校验失败」 |
+| `test_expired_session_rejected` | 过期令牌 401 |
+| `test_tampered_payload_rejected` | 改载荷沿用旧签名 401 |
+| `test_app_refuses_to_start_without_secret` | 无 `IAM_SESSION_SECRET` 时 `create_app()` 抛 `SessionSecretMissing` |
+| `test_openapi_declares_session_token_auth` | OpenAPI 声明 `SessionToken`（apiKey，header `X-Session`），无任何身份头参数 |
+
 ## AC4 page_size=101 返回 422
 
 | 用例 | 断言 |
@@ -59,6 +72,6 @@
 ## 其他交付物校验
 
 - `tests/test_openapi.py::test_openapi_has_four_lead_operations`：四操作均在 OpenAPI 中。
-- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 30324 字节，连续两次导出 SHA256 相同）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
+- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 30983 字节，连续两次导出 SHA256 相同）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
 - `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
 - `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。

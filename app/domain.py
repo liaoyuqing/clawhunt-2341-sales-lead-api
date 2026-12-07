@@ -13,6 +13,8 @@ class LeadStage(StrEnum):
     CONTRACTING = "contracting"
     SIGNED = "signed"
     LOST = "lost"
+    CLOSED_WON = "closed_won"  # 已成交（contracting 之后的终态）
+    CLOSED_LOST = "closed_lost"  # 已流失（contracting 之后的终态）
     POOL = "pool"  # 公海线索
 
 
