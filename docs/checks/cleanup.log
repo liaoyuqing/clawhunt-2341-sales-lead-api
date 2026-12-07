@@ -1,2 +1,7 @@
-﻿server_version: PostgreSQL 16.16
+﻿leftover_after_drop: []
+dropped: ['sales_lead_operation_logs', 'sales_lead_ownership_logs', 'sales_lead_follow_ups', 'sales_leads', 'alembic_version']
+exitCode: 0
+server_version: PostgreSQL 16.16
 sales_prefix_tables_left: ['alembic_version']
+business_tables_left: []
+verify_exitCode: 0

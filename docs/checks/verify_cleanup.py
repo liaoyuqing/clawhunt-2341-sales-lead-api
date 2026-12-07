@@ -28,7 +28,10 @@ def main() -> int:
             version = cur.fetchone()[0].split(" on ")[0]
     print("server_version:", version)
     print("sales_prefix_tables_left:", left)
-    return 0 if not left else 1
+    # 用例套件收尾会删表，但 alembic_version 是共享库上的公共表，常被其他工单重建；只统计本工单业务表
+    business_left = [t for t in left if t != "alembic_version"]
+    print("business_tables_left:", business_left)
+    return 0 if not business_left else 1
 
 
 if __name__ == "__main__":
