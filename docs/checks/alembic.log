@@ -1,0 +1,10 @@
+﻿alembic : INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+At line:1 char:314
++ ... python docs/checks/reset_schema.py; alembic upgrade head 2>&1 | Out-F ...
++                                         ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (INFO  [alembic....PostgresqlImpl.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_sales_leads, sales leads: leads, follow-ups, ownership logs,
+ operation logs

@@ -1,0 +1,64 @@
+# AC × 用例 × 证据 对照表（pid 2341）
+
+证据文件均在仓库 `docs/checks/` 下：`pytest-verbose.log`（全量用例）、`ac-live.log`（真实 PG16 上的接口实测）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
+
+## AC1 每个筛选条件至少 1 个用例
+
+| 筛选参数 | 用例 | 断言要点 |
+| --- | --- | --- |
+| `stage`（多选） | `tests/test_leads_list.py::test_filter_stage_multi_select[3 组]` | 单值/双值/高压阶段组合各命中预期公司集合 |
+| `stage` 非法值 | `test_filter_stage_invalid_value_422` | 未知阶段 422 |
+| `source_channel` | `test_filter_source_channel[event/inbound_form]` | 精确匹配 |
+| `owner_id`（主管） | `test_filter_owner_id_supervisor` | 只返回该负责人名下 |
+| `owner_id`（顾问越权） | `test_filter_owner_id_consultant_forbidden` | 403「owner_id 仅主管及以上可用」 |
+| `owner_id`（顾问传自己） | `test_filter_owner_id_consultant_self_allowed` | 200，等价于自己的数据范围 |
+| `intent_space_type` | `test_filter_intent_space_type` | 场地意向类型匹配 |
+| `registered_at` 区间 | `test_filter_registered_at_range` / `test_filter_registered_from_only` | 闭区间 + 单边 |
+| `last_follow_up_at` 区间 | `test_filter_last_follow_up_range` | 闭区间，NULL 不命中 |
+| `will_recycle_soon` | `test_filter_will_recycle_soon` / `..._false_by_default` | 距回收 ≤2 天（含逾期）命中，<=3 天不命中 |
+| `keyword` | `test_filter_keyword[星海/苏黎/管理]` | 企业名 + 负责人三处模糊匹配 |
+| 组合筛选 | `test_filter_combined` | 多条件 AND |
+| 数据范围（换角色结果集变化） | `test_scope_role_switch_changes_result_set` / `test_scope_consultant_sees_only_own` / `test_scope_org_isolation` / `test_missing_identity_401` | 顾问 3 条 ⊂ 主管 6 条；跨组织不可见；无身份 401 |
+| 排序 | `test_sort_registered_at_both_orders[2]` / `test_sort_stage_both_orders[2]` / `test_sort_last_follow_up_asc_nulls_last` / `test_sort_last_follow_up_desc` / `test_sort_invalid_field_422` | 升/降序完全匹配；NULLS LAST；非法字段 422 |
+| 分页 | `test_pagination_slices` / `test_page_zero_422` | 页码切片无重叠、total_pages 正确 |
+| `days_to_recycle` | `test_days_to_recycle_boundaries[7 组]` / `test_days_to_recycle_contracting_and_pool_in_list` / `test_recycle_pure_function_edges` | 6/2/3/1 天边界；contracting/signed/公海为 null |
+
+## AC2 PATCH 改 registered_at 或 stage 返回 422
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_patch_registered_at_422` | 422，loc 指向 registered_at |
+| `test_patch_stage_422` | 422 |
+| `test_patch_owner_id_422` | 422（工单同款约束） |
+| `test_patch_does_not_accept_stage_even_if_null` | 传 null 也 422 |
+| `test_patch_immutable_alongside_valid_field_422` | 与合法字段同传仍 422，且不落库 |
+| `test_patch_unknown_field_422` / `test_patch_empty_body_422` / `test_patch_invalid_mobile_422` | 未知字段、空体、手机号格式错均 422 |
+| `test_patch_strong_conflict_409` / `test_patch_weak_conflict_allows_update` | 撞单检测强冲突 409、弱冲突放行 |
+| `test_patch_change_name_triggers_duplicate_check_no_conflict` / `test_patch_uscc_triggers_check` / `test_patch_non_duplicate_field_skips_check` | 仅三个字段触发检测 |
+| `test_patch_other_consultant_404` / `test_patch_writes_operation_log` / `test_patch_without_change_keeps_updated_at` | 数据范围生效、写操作日志、无变化不改 updated_at |
+
+## AC3 顾问 DELETE 403；主管删除后 deleted_at 不为空
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_delete_by_consultant_403` | 403 且数据库 deleted_at 仍为空 |
+| `test_delete_by_supervisor_sets_deleted_at` | 200，物理行仍在、deleted_at 非空 |
+| `test_delete_by_site_owner_allowed` | 会所负责人可删 |
+| `test_delete_writes_operation_log` | operation_logs.action=lead.delete，payload.soft_delete=true |
+| `test_deleted_lead_hidden_from_list_and_detail` | 删除后列表不含、详情 404、重复删除 404 |
+| `test_delete_unknown_404` / `test_delete_without_identity_401` / `test_updated_at_refreshed_on_delete` | 边界 |
+
+## AC4 page_size=101 返回 422
+
+| 用例 | 断言 |
+| --- | --- |
+| `tests/test_leads_list.py::test_page_size_101_422` | 422，loc 末位为 page_size |
+| `test_page_size_max_100_ok` | 100 正常返回 |
+| `tests/test_openapi.py::test_openapi_page_size_bound_documented` | OpenAPI 里写明了 le=100 约束 |
+
+## 其他交付物校验
+
+- `tests/test_openapi.py::test_openapi_has_four_lead_operations`：四操作均在 OpenAPI 中。
+- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。
+- `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
+- `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。

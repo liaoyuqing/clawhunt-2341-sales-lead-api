@@ -1,0 +1,35 @@
+"""自动回收剩余天数的纯函数实现。
+
+规则：签约前阶段（new/contacted/visited/intent）且有归属人的线索，自“进入当前阶段的时刻”
+起算 RECYCLE_WINDOW_DAYS 天（默认 7 天）后未产生新跟进即被自动回收；
+days_to_recycle = 距该回收时刻还剩的整天数（向上取整，今天回收则为 0，已逾期为负数）。
+公海线索（owner 为空）与 contracting 及之后阶段不参与回收，返回 None。
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from .domain import is_recyclable
+
+
+def recycle_deadline(stage_entered_at: datetime, window_days: int) -> datetime:
+    return stage_entered_at + timedelta(days=window_days)
+
+
+def days_to_recycle(
+    *, stage: str, owner_id, stage_entered_at: datetime, now: datetime, window_days: int
+) -> int | None:
+    if not is_recyclable(stage, owner_id):
+        return None
+    remaining = recycle_deadline(stage_entered_at, window_days) - now
+    return -(-int(remaining.total_seconds()) // 86400)
+
+
+def will_recycle_soon(
+    *, stage: str, owner_id, stage_entered_at: datetime, now: datetime, window_days: int, soon_days: int
+) -> bool:
+    """距自动回收 <= soon_days 天（含已逾期、尚未被回收的）。"""
+    days = days_to_recycle(
+        stage=stage, owner_id=owner_id, stage_entered_at=stage_entered_at, now=now, window_days=window_days
+    )
+    return days is not None and days <= soon_days

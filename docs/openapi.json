@@ -1,0 +1,1129 @@
+{
+  "components": {
+    "schemas": {
+      "DeleteLeadResponse": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "operation_log_id": {
+            "format": "uuid",
+            "title": "Operation Log Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deleted",
+          "deleted_at",
+          "operation_log_id"
+        ],
+        "title": "DeleteLeadResponse",
+        "type": "object"
+      },
+      "FollowUpItem": {
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "followed_at": {
+            "format": "date-time",
+            "title": "Followed At",
+            "type": "string"
+          },
+          "followed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followed By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FollowUpMethod"
+          }
+        },
+        "required": [
+          "id",
+          "followed_at",
+          "method",
+          "content",
+          "followed_by"
+        ],
+        "title": "FollowUpItem",
+        "type": "object"
+      },
+      "FollowUpMethod": {
+        "enum": [
+          "call",
+          "visit",
+          "wechat"
+        ],
+        "title": "FollowUpMethod",
+        "type": "string"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IntentSpaceType": {
+        "enum": [
+          "office",
+          "meeting_room",
+          "event_hall"
+        ],
+        "title": "IntentSpaceType",
+        "type": "string"
+      },
+      "LeadDetailResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LeadListItem"
+          },
+          "ownership_logs": {
+            "description": "归属日志，按时间倒序",
+            "items": {
+              "$ref": "#/components/schemas/OwnershipLogItem"
+            },
+            "title": "Ownership Logs",
+            "type": "array"
+          },
+          "recent_follow_ups": {
+            "description": "最近 5 条跟进，按时间倒序",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpItem"
+            },
+            "title": "Recent Follow Ups",
+            "type": "array"
+          },
+          "stage_info": {
+            "$ref": "#/components/schemas/StageInfo"
+          }
+        },
+        "required": [
+          "data",
+          "stage_info",
+          "recent_follow_ups",
+          "ownership_logs"
+        ],
+        "title": "LeadDetailResponse",
+        "type": "object"
+      },
+      "LeadListItem": {
+        "properties": {
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "contact_mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Mobile"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "days_to_recycle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "距自动回收的剩余整天数；公海与 contracting 及以后阶段为空",
+            "title": "Days To Recycle"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "intent_space_type": {
+            "$ref": "#/components/schemas/IntentSpaceType"
+          },
+          "last_follow_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Follow Up At"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "title": "Registered At",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          },
+          "source_channel": {
+            "$ref": "#/components/schemas/LeadSourceChannel"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/LeadStage"
+          },
+          "stage_entered_at": {
+            "format": "date-time",
+            "title": "Stage Entered At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "uscc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uscc"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "site_id",
+          "company_name",
+          "uscc",
+          "contact_name",
+          "contact_mobile",
+          "source_channel",
+          "intent_space_type",
+          "stage",
+          "owner_id",
+          "registered_at",
+          "last_follow_up_at",
+          "stage_entered_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "LeadListItem",
+        "type": "object"
+      },
+      "LeadListResponse": {
+        "properties": {
+          "filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "本次实际生效的筛选条件回显",
+            "title": "Filters",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LeadListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "order": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "sorted_by": {
+            "enum": [
+              "registered_at",
+              "last_follow_up_at",
+              "stage"
+            ],
+            "title": "Sorted By",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "total_pages": {
+            "title": "Total Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total",
+          "total_pages",
+          "sorted_by",
+          "order"
+        ],
+        "title": "LeadListResponse",
+        "type": "object"
+      },
+      "LeadSourceChannel": {
+        "enum": [
+          "event",
+          "referral",
+          "inbound_form",
+          "phone"
+        ],
+        "title": "LeadSourceChannel",
+        "type": "string"
+      },
+      "LeadStage": {
+        "enum": [
+          "new",
+          "contacted",
+          "visited",
+          "intent",
+          "contracting",
+          "signed",
+          "lost",
+          "pool"
+        ],
+        "title": "LeadStage",
+        "type": "string"
+      },
+      "LeadUpdateRequest": {
+        "additionalProperties": false,
+        "description": "PATCH 请求体。多余字段拒绝（extra=forbid）；只读字段出现在请求体里就整体 422。",
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "contact_mobile": {
+            "anyOf": [
+              {
+                "pattern": "^1[3-9]\\d{9}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Mobile"
+          },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
+          "intent_space_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntentSpaceType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_id": {
+            "description": "不可通过本接口修改，传入即 422",
+            "title": "Owner Id",
+            "type": "null"
+          },
+          "registered_at": {
+            "description": "不可通过本接口修改，传入即 422",
+            "title": "Registered At",
+            "type": "null"
+          },
+          "service_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service End Date"
+          },
+          "source_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadSourceChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage": {
+            "description": "不可通过本接口修改，传入即 422",
+            "title": "Stage",
+            "type": "null"
+          },
+          "uscc": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9A-HJ-NPQRTUWXY]{2,18}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uscc"
+          }
+        },
+        "title": "LeadUpdateRequest",
+        "type": "object"
+      },
+      "LeadUpdateResponse": {
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LeadListItem"
+          },
+          "duplicate_check": {
+            "enum": [
+              "none",
+              "weak"
+            ],
+            "title": "Duplicate Check",
+            "type": "string"
+          },
+          "stage_info": {
+            "$ref": "#/components/schemas/StageInfo"
+          }
+        },
+        "required": [
+          "data",
+          "changed_fields",
+          "duplicate_check",
+          "stage_info"
+        ],
+        "title": "LeadUpdateResponse",
+        "type": "object"
+      },
+      "OwnershipLogItem": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Owner Id"
+          },
+          "from_stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "operator_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Id"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "to_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Owner Id"
+          },
+          "to_stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadStage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "from_stage",
+          "to_stage",
+          "from_owner_id",
+          "to_owner_id",
+          "operator_id",
+          "remark",
+          "created_at"
+        ],
+        "title": "OwnershipLogItem",
+        "type": "object"
+      },
+      "StageInfo": {
+        "properties": {
+          "entered_at": {
+            "format": "date-time",
+            "title": "Entered At",
+            "type": "string"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/LeadStage"
+          },
+          "stay_days": {
+            "description": "在当前阶段的停留整天数",
+            "title": "Stay Days",
+            "type": "integer"
+          },
+          "stay_hours": {
+            "description": "在当前阶段的停留小时数",
+            "title": "Stay Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stage",
+          "entered_at",
+          "stay_days",
+          "stay_hours"
+        ],
+        "title": "StageInfo",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "线索列表 / 详情 / 编辑 / 删除。当前用户与数据范围由 S2-IAM 接口桩提供（请求头 X-User-Id / X-Role 等），撞单检测同样为可注入接口桩。",
+    "title": "会员空间平台 · 招商线索接口（S3-SALES-006）",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/sales/leads": {
+      "get": {
+        "operationId": "list_leads_api_sales_leads_get",
+        "parameters": [
+          {
+            "description": "阶段，可多选",
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/LeadStage"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "阶段，可多选",
+              "title": "Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LeadSourceChannel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "intent_space_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IntentSpaceType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Intent Space Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "registered_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "ISO 8601 时间，含时区",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Registered From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "registered_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "ISO 8601 时间，含时区",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Registered To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last_follow_up_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "ISO 8601 时间，含时区",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Follow Up From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last_follow_up_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "ISO 8601 时间，含时区",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Follow Up To"
+            }
+          },
+          {
+            "description": "距自动回收不超过 2 天",
+            "in": "query",
+            "name": "will_recycle_soon",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "距自动回收不超过 2 天",
+              "title": "Will Recycle Soon",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "企业名或联系人模糊匹配",
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "企业名或联系人模糊匹配",
+              "title": "Keyword"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "default": "registered_at",
+              "enum": [
+                "registered_at",
+                "last_follow_up_at",
+                "stage"
+              ],
+              "title": "Sort By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "每页条数，最大 100",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "每页条数，最大 100",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "顾问传了别人的 owner_id"
+          },
+          "422": {
+            "description": "参数校验失败（含 page_size 超过 100）"
+          }
+        },
+        "summary": "线索列表（筛选 / 排序 / 分页）",
+        "tags": [
+          "sales-leads"
+        ]
+      }
+    },
+    "/api/sales/leads/{lead_id}": {
+      "delete": {
+        "operationId": "delete_lead_api_sales_leads__lead_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteLeadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "顾问无权删除"
+          },
+          "404": {
+            "description": "不存在或不在数据范围内"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "删除线索（仅主管与会所负责人；软删除并写操作日志）",
+        "tags": [
+          "sales-leads"
+        ]
+      },
+      "get": {
+        "operationId": "get_lead_detail_api_sales_leads__lead_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "不存在、已删除或不在数据范围内"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "线索详情（字段 + 阶段停留时长 + 最近 5 条跟进 + 归属日志）",
+        "tags": [
+          "sales-leads"
+        ]
+      },
+      "patch": {
+        "operationId": "update_lead_api_sales_leads__lead_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadUpdateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "不存在、已删除或不在数据范围内"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateConflictEnvelope"
+                }
+              }
+            },
+            "description": "撞单检测强冲突，响应体为 detail 包装的冲突详情"
+          },
+          "422": {
+            "description": "参数校验失败，或试图修改 registered_at / owner_id / stage"
+          }
+        },
+        "summary": "编辑线索（改名 / 统一社会信用代码 / 手机号时重跑撞单检测）",
+        "tags": [
+          "sales-leads"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz",
+        "tags": [
+          "ops"
+        ]
+      }
+    }
+  }
+}
