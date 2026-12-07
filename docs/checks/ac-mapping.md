@@ -59,6 +59,6 @@
 ## 其他交付物校验
 
 - `tests/test_openapi.py::test_openapi_has_four_lead_operations`：四操作均在 OpenAPI 中。
-- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。
+- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 30324 字节，连续两次导出 SHA256 相同）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
 - `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
 - `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。

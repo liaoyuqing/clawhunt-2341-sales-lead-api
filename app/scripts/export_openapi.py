@@ -8,11 +8,17 @@ import sys
 from app.main import create_app
 
 
-def main(target: str = "docs/openapi.json") -> str:
+def render() -> str:
+    """与用例逐字节相同的序列化：排序、中文原样、末尾换行。"""
     spec = create_app().openapi()
+    spec = json.loads(json.dumps(spec, ensure_ascii=False, sort_keys=True))
+    return json.dumps(spec, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+
+
+def main(target: str = "docs/openapi.json") -> str:
     path = pathlib.Path(target)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(spec, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(render(), encoding="utf-8")
     return str(path)
 
 

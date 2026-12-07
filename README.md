@@ -15,7 +15,7 @@
 | PATCH | `/api/sales/leads/{id}` | 编辑：改 company_name/uscc/contact_mobile 时重跑撞单检测，强冲突 409；registered_at/owner_id/stage 传入即 422 |
 | DELETE | `/api/sales/leads/{id}` | 删除：仅主管与会所负责人（顾问 403），软删除 + 操作日志 |
 
-完整 OpenAPI 见 `docs/openapi.json`（`python -m app.scripts.export_openapi docs/openapi.json` 重新导出，导出的文件与运行时 `/openapi.json` 一致，有用例守护）。
+完整 OpenAPI 见 `docs/openapi.json`（`python -m app.scripts.export_openapi` 重新导出；导出文件与运行时 `/openapi.json` 一致，有用例 `test_exported_openapi_matches_runtime` 与 CI `git diff --exit-code` 双重守护）。
 
 ## 运行
 
@@ -67,13 +67,22 @@ set TEST_DATABASE_URL=postgresql+psycopg://postgres:<password>@<db-host>:<db-por
 python -m pytest -v
 ```
 
+复现 OpenAPI 产物（改了路由或模型之后必须先重导，否则 `test_exported_openapi_matches_runtime` 会失败）：
+
+```bash
+python -m app.scripts.export_openapi
+git diff --exit-code docs/openapi.json
+```
+
+`.github/workflows/ci.yml` 在 PostgreSQL 16 服务容器上依次执行 `alembic upgrade head`、重导 OpenAPI 并用 `git diff --exit-code docs/openapi.json` 卡住漂移、`pytest -q`。
+
 本机实测：`81 passed, 1 warning in 300.92s`（原始输出见 `docs/checks/pytest-verbose.log`）。
 
 ## 证据
 
 | 文件 | 内容 |
 | --- | --- |
-| `docs/openapi.json` | 导出的 OpenAPI 3.1 描述 |
+| `docs/openapi.json` | 导出的 OpenAPI 描述（30324 字节，与运行时逐字节一致，由 `python -m app.scripts.export_openapi` 生成） |
 | `docs/checks/ac-mapping.md` | 每条 AC → 用例 → 断言 对照表 |
 | `docs/checks/pytest-verbose.log` | pytest 全量输出 |
 | `docs/checks/ac-live.log` | 在真实 PostgreSQL 16 上跑 `alembic upgrade head` 后逐条 AC 的 HTTP 实测 |
