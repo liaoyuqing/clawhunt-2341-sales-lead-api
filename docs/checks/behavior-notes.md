@@ -12,8 +12,9 @@ docs/checks/behavior-notes.md — 关键行为与判定口径（AC1/AC4/AC5）
 - 强冲突：返回 409，detail 里有 level=strong 与 matched_lead_ids；事务回滚，库里字段与原 updated_at 均不变。
 - 弱冲突：返回 200，响应 duplicate_check=weak，照常落库并写 lead.update 操作日志。
 
-## 3. 只读字段
-- registered_at / owner_id / stage 不接收写入：出现在请求体（即使值为 null）即 422，整单拒绝，库里不变。
+## 3. 只读字段与 422 的两类来源
+- ① 只读字段 422（工单要求）：registered_at / owner_id / stage 不接收写入，出现在请求体（即使值为 null）即 422，整单拒绝，库里不变。
+- ② 多余字段 422（本单自选、更严）：`extra='forbid'` 让请求体里任何未声明的键（含拼错的 company_name）也 422，避免客户端拼错字段被静默丢值；工单只要求 ①，②不影响 ①。用例：`test_patch_immutable_alongside_valid_field_422`（①）、`test_patch_unknown_field_422`（②）。
 
 ## 4. 身份与数据范围（S2-IAM 接口桩）
 - 网关只透传 X-Session 会话令牌；服务端用 IAM_SESSION_SECRET 做 HMAC-SHA256 校验，缺密钥拒绝启动。
@@ -32,3 +33,8 @@ docs/checks/behavior-notes.md — 关键行为与判定口径（AC1/AC4/AC5）
 - 跑法：仓库根目录 `python docs/checks/run_offline_checks.py`。逐条打印 `[PASS]/[FAIL] 名称 | EXPECTED=.. ACTUAL=..`，末行 `OFFLINE CHECKS TOTAL=36 FAILED=0`；失败退出码 1，全过退出码 0。
 - 覆盖：回收天数 9 个微秒边界（7 天整 / 7 天+1µs / 7 天-1µs / 3 天 / 2 天 / 不足 1 天 / 到期 / 逾期 0.5 天 / 逾期 1.5 天）、公海与 contracting/signed/closed_lost 恒 null、旧实现 `int(total_seconds())` 在 7 天+1µs 处少算 1 天的回归对照；IAM 契约（6 字段载荷、伪造/过期/篡改/缺 exp/role 越界/scope 越界/sub 非 UUID 均 401、缺密钥 `SessionSecretMissing`、X-Role/X-User-Id/X-Permissions 不被当身份）。
 - CI 在 `alembic upgrade head` 与 `pytest` 之前独立跑该步骤，因此没有数据库也能先跑通这一步。
+
+## 7. 配置来源
+
+- 所有运行参数与密钥只从环境变量读取，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，will_recycle_soon 阈值天数）。
+- `.env.example` 列出全部键；`app/settings.py` 只有这两个运行参数，均在 `Settings.from_env()` 里从环境变量读取，无其它硬编码运行参数。

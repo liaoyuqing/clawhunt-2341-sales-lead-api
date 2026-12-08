@@ -33,7 +33,8 @@
 | `test_patch_owner_id_422` | 422（工单同款约束） |
 | `test_patch_does_not_accept_stage_even_if_null` | 传 null 也 422 |
 | `test_patch_immutable_alongside_valid_field_422` | 与合法字段同传仍 422，且不落库 |
-| `test_patch_unknown_field_422` / `test_patch_empty_body_422` / `test_patch_invalid_mobile_422` | 未知字段、空体、手机号格式错均 422 |
+| `test_patch_unknown_field_422` | ② 多余字段 422（extra=forbid）：任何未声明的键（含拼错字段名）整单拒绝 |
+| `test_patch_empty_body_422` / `test_patch_invalid_mobile_422` | 空体、手机号格式错均 422 |
 | `test_patch_strong_conflict_409_rolls_back` | 409 且事务回滚：另一会话读回 company_name / contact_name / updated_at 均未变、无操作日志 |
 | `test_patch_strong_conflict_keeps_lead_visible_in_list` | 强冲突后列表仍返回原企业名 |
 | `test_patch_weak_conflict_allows_update` | 弱冲突 200，duplicate_check=weak，字段落库 |

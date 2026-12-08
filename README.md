@@ -15,6 +15,8 @@
 | PATCH | `/api/sales/leads/{id}` | 编辑：改 company_name/uscc/contact_mobile 时重跑撞单检测，强冲突 409；registered_at/owner_id/stage 传入即 422 |
 | DELETE | `/api/sales/leads/{id}` | 删除：仅主管与会所负责人（顾问 403），软删除 + 操作日志 |
 
+PATCH 的 422 分两类：①**只读字段 422**——`registered_at` / `owner_id` / `stage` 任一键出现在请求体即整单 422（工单点名要求）；②**多余字段 422**——`extra='forbid'` 让请求体里任何未声明的键（含拼错的 `company_name`）也 422（本单自选的更严策略，挡住客户端拼错字段被静默丢值，不影响 ①）。用例：`test_patch_immutable_alongside_valid_field_422`（①）、`test_patch_unknown_field_422`（②）。
+
 完整 OpenAPI 见 `docs/openapi.json`（`python -m app.scripts.export_openapi docs/openapi.json` 重新导出，导出的文件与运行时 `/openapi.json` 一致，有用例守护）。
 
 ## 运行
@@ -32,6 +34,8 @@ uvicorn app.main:app --port 8080
 浏览器或 curl 访问 `/api/sales/leads` 时需带身份请求头（见下），否则 401。
 
 `alembic.ini` 的 `sqlalchemy.url` 留空，连接串只从 `DATABASE_URL` 读取（见 `alembic/env.py`），必须带 `+psycopg` 驱动。
+
+运行参数与密钥**全部**来自环境变量，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，自动回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，`will_recycle_soon` 阈值天数）。`.env.example` 列出全部键。
 
 ## 身份与数据范围（S2-IAM 接口桩）
 
