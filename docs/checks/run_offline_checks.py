@@ -1,0 +1,208 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""离线自检：不连数据库、不起服务、不访问外网，只用标准库 + 仓库自有模块。
+
+跑法（仓库根目录，无需 TEST_DATABASE_URL / 无需 PostgreSQL）：
+    python docs/checks/run_offline_checks.py
+
+逐条打印 CHECK 名称 + EXPECTED/ACTUAL + PASS/FAIL；末行打印 TOTAL/FAILED；
+全部通过退出码 0，任一失败退出码 1。CI 在 pytest 之前独立跑这一步。
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import sys
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+# 强制覆盖而不是 setdefault：离线自检必须确定性，不能继承外部 IAM_SESSION_SECRET 配置
+OFFLINE_SIGNING_KEY = "offline-check-signing-key-32-bytes-xxxx"
+os.environ["IAM_SESSION_SECRET"] = OFFLINE_SIGNING_KEY
+
+# Windows 控制台默认 GBK，先固定 UTF-8，避免打印中文/⊆ 等字符时 UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8')  # type: ignore[attr-defined]
+    except (AttributeError, ValueError):
+        pass
+
+from fastapi import HTTPException  # noqa: E402
+
+from app.domain import LeadStage  # noqa: E402
+from app.iam import (  # noqa: E402
+    ALLOWED_SCOPES,
+    SessionSecretMissing,
+    b64u,
+    get_current_principal,
+    session_principal,
+)
+from app.recycle import MICROS_PER_DAY, days_to_recycle  # noqa: E402
+
+TOTAL = 0
+FAILED = 0
+
+
+def check(name: str, expected, actual) -> None:
+    """一条断言：打印 CHECK 名称与 EXPECTED/ACTUAL，并累计 TOTAL/FAILED。"""
+    global TOTAL, FAILED
+    TOTAL += 1
+    ok = expected == actual
+    if not ok:
+        FAILED += 1
+    print('[%s] %s | EXPECTED=%r ACTUAL=%r' % ('PASS' if ok else 'FAIL', name, expected, actual))
+
+
+def expect_401(name: str, token: str) -> None:
+    """令牌应被拒绝：必须是 401，不能是 200 或 500。"""
+    try:
+        session_principal(token)
+    except HTTPException as exc:
+        check(name, 401, exc.status_code)
+    except Exception as exc:  # noqa: BLE001 - 任何非 401 都算失败并打印真实类型
+        check(name, 401, type(exc).__name__)
+    else:
+        check(name, 401, "no exception")
+
+
+# ---------------------------------------------------------------- 1) 回收天数
+DEADLINE = datetime(2026, 12, 8, 9, 0, 0, tzinfo=timezone.utc)
+ENTERED = DEADLINE - timedelta(days=7)
+
+
+def days_at(now: datetime, stage: str = 'intent', owner='u') -> int | None:
+    return days_to_recycle(
+        stage=stage, owner_id=owner, stage_entered_at=ENTERED, now=now, window_days=7
+    )
+
+
+def old_days_at(now: datetime) -> int:
+    """旧实现（int(total_seconds()) 先截断到秒）——只用于回归对照，不参与业务。"""
+    remaining = ENTERED + timedelta(days=7) - now
+    return -(-int(remaining.total_seconds()) // 86400)
+
+
+check('剩 7 天整 -> 7', 7, days_at(DEADLINE - timedelta(days=7)))
+check('7 天 + 1 微秒 -> 8', 8, days_at(DEADLINE - timedelta(days=7, microseconds=1)))
+check('7 天 - 1 微秒 -> 7', 7, days_at(DEADLINE - timedelta(days=7) + timedelta(microseconds=1)))
+check('剩 3 天 -> 3', 3, days_at(DEADLINE - timedelta(days=3)))
+check('剩 2 天 -> 2', 2, days_at(DEADLINE - timedelta(days=2)))
+check('不足 1 天（12 小时）-> 1', 1, days_at(DEADLINE - timedelta(hours=12)))
+check('今天到期（剩 0）-> 0', 0, days_at(DEADLINE))
+check('逾期 0.5 天 -> 0', 0, days_at(DEADLINE + timedelta(hours=12)))
+check('逾期 1.5 天 -> -1', -1, days_at(DEADLINE + timedelta(hours=36)))
+check('公海（owner=None）-> None', None, days_at(DEADLINE - timedelta(days=3), owner=None))
+check('contracting 及以后 -> None', None, days_at(DEADLINE - timedelta(days=3), stage=LeadStage.CONTRACTING.value))
+check('signed -> None', None, days_at(DEADLINE - timedelta(days=3), stage=LeadStage.SIGNED.value))
+check('closed_lost -> None', None, days_at(DEADLINE - timedelta(days=3), stage=LeadStage.CLOSED_LOST.value))
+
+# 回归点：旧实现把 7 天 + 1 微秒截断成 7 天，新实现给 8 天
+OLD_EDGE = old_days_at(DEADLINE - timedelta(days=7, microseconds=1))
+NEW_EDGE = days_at(DEADLINE - timedelta(days=7, microseconds=1))
+check('旧实现 7 天 + 1 微秒 -> 7（回归点）', 7, OLD_EDGE)
+check('新实现 7 天 + 1 微秒 -> 8（与旧实现差 1 天）', 8, NEW_EDGE)
+check('新旧实现只在该 1 微秒窗口分歧', True, NEW_EDGE - OLD_EDGE == 1)
+check('7 天整时新旧实现一致', 7, old_days_at(DEADLINE - timedelta(days=7)))
+check('MICROS_PER_DAY 与 timedelta 一致', 86_400_000_000, MICROS_PER_DAY)
+
+# ---------------------------------------------------------------- 2) IAM 契约
+SUB = str(uuid.uuid4())
+ORG = str(uuid.uuid4())
+SITE = str(uuid.uuid4())
+
+
+def good_claims(**overrides) -> dict:
+    claims = {
+        'sub': SUB, 'org': ORG, 'site': SITE, 'role': 'consultant',
+        'scope': ['org', 'site', 'self'], 'exp': int(time.time()) + 600,
+    }
+    claims.update(overrides)
+    return claims
+
+
+def sign(claims: dict, key: str = OFFLINE_SIGNING_KEY, raw_payload: str | None = None) -> str:
+    payload = raw_payload if raw_payload is not None else b64u(
+        json.dumps(claims, separators=(',', ':')).encode()
+    )
+    sig = b64u(hmac.new(key.encode(), payload.encode(), hashlib.sha256).digest())
+    return 'v1.%s.%s' % (payload, sig)
+
+
+GOOD = sign(good_claims())
+PRINCIPAL = session_principal(GOOD)
+check('合法令牌 -> 角色与 sub 一致', ('consultant', SUB), (PRINCIPAL.role, str(PRINCIPAL.user_id)))
+check('合法令牌 -> data_scopes', frozenset({'org', 'site', 'self'}), PRINCIPAL.data_scopes)
+check('合法令牌 -> org/site 与载荷一致', (ORG, SITE), (str(PRINCIPAL.org_id), str(PRINCIPAL.site_id)))
+
+claims_keys = set(json.loads(base64.urlsafe_b64decode(GOOD.split('.')[1] + '==')))
+check('载荷只含 6 个内部字段（无姓名/手机号等个人信息）',
+      {'sub', 'org', 'site', 'role', 'scope', 'exp'}, claims_keys)
+check('载荷字段 ⊆ 允许范围', True, claims_keys <= {'sub', 'org', 'site', 'role', 'scope', 'exp'})
+check('scope 取值 ⊆ allowed', True, frozenset(json.loads(base64.urlsafe_b64decode(GOOD.split('.')[1] + '=='))['scope']) <= ALLOWED_SCOPES)
+
+expect_401('伪造令牌（错误密钥）-> 401', sign(good_claims(), 'another-signing-key-32-bytes-xxxxx'))
+expect_401('过期令牌 -> 401', sign(good_claims(exp=int(time.time()) - 1)))
+expect_401('篡改签名 -> 401', GOOD.rsplit('.', 1)[0] + '.' + b64u(b'x' * 32))
+tampered_payload = b64u(json.dumps(good_claims(role='supervisor'), separators=(',', ':')).encode())
+expect_401('篡改载荷（换 body 不换签名）-> 401', 'v1.%s.%s' % (tampered_payload, GOOD.rsplit('.', 1)[1]))
+expect_401('缺 exp -> 401', sign({k: v for k, v in good_claims().items() if k != 'exp'}))
+expect_401('role 越界 -> 401', sign(good_claims(role='root')))
+expect_401('scope 越界 -> 401', sign(good_claims(scope=['org', 'all'])))
+expect_401('sub 非 UUID -> 401', sign(good_claims(sub='not-a-uuid')))
+
+# 未配置密钥：必须抛 SessionSecretMissing（拒绝启动，不退回默认密钥）
+saved_key = os.environ.pop('IAM_SESSION_SECRET')
+try:
+    try:
+        session_principal(GOOD)
+    except SessionSecretMissing:
+        check('未设 IAM_SESSION_SECRET -> SessionSecretMissing', 'SessionSecretMissing', 'SessionSecretMissing')
+    except Exception as exc:  # noqa: BLE001
+        check('未设 IAM_SESSION_SECRET -> SessionSecretMissing', 'SessionSecretMissing', type(exc).__name__)
+    else:
+        check('未设 IAM_SESSION_SECRET -> SessionSecretMissing', 'SessionSecretMissing', 'no exception')
+finally:
+    os.environ['IAM_SESSION_SECRET'] = saved_key
+
+
+class _App:
+    dependency_overrides: dict = {}
+
+
+class _Request:
+    """最小请求对象：只暴露 get_current_principal 真正用到的两个属性。"""
+
+    def __init__(self, headers: dict) -> None:
+        self.headers = headers
+        self.app = _App()
+
+
+def request_role(headers: dict):
+    try:
+        return get_current_principal(_Request(headers)).role
+    except HTTPException as exc:
+        return exc.status_code
+
+
+check('只带 X-Role / X-User-Id（无 X-Session）-> 401', 401,
+      request_role({'x-role': 'supervisor', 'x-user-id': SUB}))
+check('有效 X-Session + 伪造 X-Role: supervisor -> 仍是 consultant', 'consultant',
+      request_role({'x-session': sign(good_claims(role='consultant')), 'x-role': 'supervisor'}))
+check('X-Permissions 头不参与判定 -> 仍 401', 401,
+      request_role({'x-permissions': 'lead:delete', 'x-role': 'site_owner'}))
+
+print()
+print('OFFLINE CHECKS TOTAL=%d FAILED=%d' % (TOTAL, FAILED))
+if FAILED:
+    print('RESULT: FAIL')
+    raise SystemExit(1)
+print('RESULT: ALL PASS (no database, no network)')
+raise SystemExit(0)

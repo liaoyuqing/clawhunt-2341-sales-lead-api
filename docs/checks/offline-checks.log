@@ -1,0 +1,39 @@
+[PASS] 剩 7 天整 -> 7 | EXPECTED=7 ACTUAL=7
+[PASS] 7 天 + 1 微秒 -> 8 | EXPECTED=8 ACTUAL=8
+[PASS] 7 天 - 1 微秒 -> 7 | EXPECTED=7 ACTUAL=7
+[PASS] 剩 3 天 -> 3 | EXPECTED=3 ACTUAL=3
+[PASS] 剩 2 天 -> 2 | EXPECTED=2 ACTUAL=2
+[PASS] 不足 1 天（12 小时）-> 1 | EXPECTED=1 ACTUAL=1
+[PASS] 今天到期（剩 0）-> 0 | EXPECTED=0 ACTUAL=0
+[PASS] 逾期 0.5 天 -> 0 | EXPECTED=0 ACTUAL=0
+[PASS] 逾期 1.5 天 -> -1 | EXPECTED=-1 ACTUAL=-1
+[PASS] 公海（owner=None）-> None | EXPECTED=None ACTUAL=None
+[PASS] contracting 及以后 -> None | EXPECTED=None ACTUAL=None
+[PASS] signed -> None | EXPECTED=None ACTUAL=None
+[PASS] closed_lost -> None | EXPECTED=None ACTUAL=None
+[PASS] 旧实现 7 天 + 1 微秒 -> 7（回归点） | EXPECTED=7 ACTUAL=7
+[PASS] 新实现 7 天 + 1 微秒 -> 8（与旧实现差 1 天） | EXPECTED=8 ACTUAL=8
+[PASS] 新旧实现只在该 1 微秒窗口分歧 | EXPECTED=True ACTUAL=True
+[PASS] 7 天整时新旧实现一致 | EXPECTED=7 ACTUAL=7
+[PASS] MICROS_PER_DAY 与 timedelta 一致 | EXPECTED=86400000000 ACTUAL=86400000000
+[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', '9469dced-c973-4312-92d7-def57cb101a2') ACTUAL=('consultant', '9469dced-c973-4312-92d7-def57cb101a2')
+[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'org', 'self', 'site'}) ACTUAL=frozenset({'org', 'self', 'site'})
+[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('8f101080-fa26-4337-ac4e-15aa99bdb882', '3a6b00f4-b5e0-4b08-8179-5d3da0efaacb') ACTUAL=('8f101080-fa26-4337-ac4e-15aa99bdb882', '3a6b00f4-b5e0-4b08-8179-5d3da0efaacb')
+[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'org', 'exp', 'role', 'site', 'scope', 'sub'} ACTUAL={'org', 'exp', 'role', 'site', 'scope', 'sub'}
+[PASS] 载荷字段 ⊆ 允许范围 | EXPECTED=True ACTUAL=True
+[PASS] scope 取值 ⊆ allowed | EXPECTED=True ACTUAL=True
+[PASS] 伪造令牌（错误密钥）-> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 过期令牌 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 篡改签名 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 篡改载荷（换 body 不换签名）-> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 缺 exp -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] role 越界 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] scope 越界 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] sub 非 UUID -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 未设 IAM_SESSION_SECRET -> SessionSecretMissing | EXPECTED='SessionSecretMissing' ACTUAL='SessionSecretMissing'
+[PASS] 只带 X-Role / X-User-Id（无 X-Session）-> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 有效 X-Session + 伪造 X-Role: supervisor -> 仍是 consultant | EXPECTED='consultant' ACTUAL='consultant'
+[PASS] X-Permissions 头不参与判定 -> 仍 401 | EXPECTED=401 ACTUAL=401
+
+OFFLINE CHECKS TOTAL=36 FAILED=0
+RESULT: ALL PASS (no database, no network)

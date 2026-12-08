@@ -17,12 +17,15 @@ from .conftest import CONSULTANT_1, HEADERS, IAM_TEST_SECRET, claims, make_lead
 
 
 def test_delete_by_consultant_403(client, db):
-    """AC3：顾问调用 DELETE 返回 403。"""
+    """AC3：顾问调用 DELETE 返回 403，响应体不含 deleted_at，库里未删除、也没有 lead.delete 日志。"""
     lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
     resp = client.delete(f"/api/sales/leads/{lead.id}", headers=HEADERS["consultant_1"]())
     assert resp.status_code == 403
+    assert "deleted_at" not in resp.json()  # 403 只回 detail，不泄露软删除字段
     db.expire_all()
     assert db.get(Lead, lead.id).deleted_at is None
+    logs = db.execute(select(OperationLog).where(OperationLog.action == "lead.delete")).scalars().all()
+    assert logs == []  # 被拒的调用不留操作日志
 
 
 def test_delete_by_supervisor_sets_deleted_at(client, db):

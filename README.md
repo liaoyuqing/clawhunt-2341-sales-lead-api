@@ -89,9 +89,17 @@ python -m pytest -v
 
 本机实测（本次改造后重跑）：`108 passed`（按模块 5 / 13 / 6 / 17 / 44 / 4 / 19，新增 `tests/test_recycle_precision.py` 的 19 条微秒边界用例），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
 
+### 离线自检（不需要数据库、不访问外网）
+
+```bash
+python docs/checks/run_offline_checks.py
+```
+
+只 import `app.recycle` / `app.domain` / `app.iam`，不连 PostgreSQL、不起 HTTP 服务、不访问外网；逐条打印 CHECK 名称与 EXPECTED/ACTUAL，末行 `OFFLINE CHECKS TOTAL=36 FAILED=0`，退出码 0（任一失败退出码 1）。覆盖 `days_to_recycle` 的 9 个微秒边界 + 4 个非回收阶段/公海 + 旧实现 `int(total_seconds())` 截断回归，以及 IAM 契约：缺 `IAM_SESSION_SECRET` 抛 `SessionSecretMissing`、伪造/过期/篡改令牌一律 401、`X-Role`/`X-User-Id`/`X-Permissions` 不被当作身份。输出见 `docs/checks/offline-checks.log`。
+
 ## CI
 
-`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（`127.0.0.1:55432`），依次跑 IAM 契约自检、`alembic upgrade head`、导出 OpenAPI 后 `git diff --exit-code docs/openapi.json`（漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
+`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（`127.0.0.1:55432`），依次跑 IAM 契约自检、**离线自检**（`run_offline_checks.py`，不碰数据库，放在迁移与 pytest 之前）、`alembic upgrade head`、导出 OpenAPI 后 `git diff --exit-code docs/openapi.json`（漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
 
 ## 证据
 
@@ -104,6 +112,7 @@ python -m pytest -v
 | `docs/checks/alembic.log`、`docs/checks/pg-facts.log` | 迁移输出、数据库版本与表列核对 |
 | `docs/checks/cleanup.log` | 用完后本工单表的清理核对（`docs/checks/check_tables.sql` 为同口径 SQL） |
 | `docs/checks/iam-checks.log` | `session_principal` 的 8 条契约自检输出（不需要数据库） |
+| `docs/checks/offline-checks.log` | 离线自检输出（不需要数据库/外网）：36 条 PASS，末行 `TOTAL=36 FAILED=0` |
 | `docs/checks/*.py` | 生成上述日志的可执行脚本（只读环境变量里的连接串） |
 
 ## 数据

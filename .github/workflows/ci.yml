@@ -34,6 +34,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: IAM contract self-check
         run: python docs/checks/run_iam_checks.py
+      - name: offline self-check (no database, no network)
+        run: python docs/checks/run_offline_checks.py
       - name: alembic upgrade head
         run: alembic upgrade head
       - name: exported OpenAPI must match runtime

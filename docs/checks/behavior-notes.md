@@ -25,3 +25,10 @@ docs/checks/behavior-notes.md — 关键行为与判定口径（AC1/AC4/AC5）
 - 载荷是 urlsafe base64 明文（非加密）：签名只保证完整性，机密性由“内部网络 + 网关终止 TLS”保证。逐字段授权在服务端判定，客户端改一字节即签名失配。
 - 只认网关透传的 X-Session；X-User-Id / X-Role / X-Permissions 一律不读。密钥只从 IAM_SESSION_SECRET 读、无默认值、缺失即拒绝启动；1 小时过期。
 - 取舍：改用引用式令牌（opaque + 服务端内省）可让载荷对客户端不可见，代价是每请求多一次内省调用与一个内省缓存；本单按参考实现保持自包含令牌。
+
+## 6. 离线自检（可复现性）
+
+- `tests/conftest.py` 是模块级 skip：没有 `TEST_DATABASE_URL` 时整包跳过，离线环境无法验证逻辑。为此新增 `docs/checks/run_offline_checks.py`：只 import `app.recycle` / `app.domain` / `app.iam`，不连数据库、不起服务、不访问外网。
+- 跑法：仓库根目录 `python docs/checks/run_offline_checks.py`。逐条打印 `[PASS]/[FAIL] 名称 | EXPECTED=.. ACTUAL=..`，末行 `OFFLINE CHECKS TOTAL=36 FAILED=0`；失败退出码 1，全过退出码 0。
+- 覆盖：回收天数 9 个微秒边界（7 天整 / 7 天+1µs / 7 天-1µs / 3 天 / 2 天 / 不足 1 天 / 到期 / 逾期 0.5 天 / 逾期 1.5 天）、公海与 contracting/signed/closed_lost 恒 null、旧实现 `int(total_seconds())` 在 7 天+1µs 处少算 1 天的回归对照；IAM 契约（6 字段载荷、伪造/过期/篡改/缺 exp/role 越界/scope 越界/sub 非 UUID 均 401、缺密钥 `SessionSecretMissing`、X-Role/X-User-Id/X-Permissions 不被当身份）。
+- CI 在 `alembic upgrade head` 与 `pytest` 之前独立跑该步骤，因此没有数据库也能先跑通这一步。

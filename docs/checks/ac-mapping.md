@@ -45,6 +45,7 @@
 | 用例 | 断言 |
 | --- | --- |
 | `test_delete_by_consultant_403` | 403 且数据库 deleted_at 仍为空 |
+| `test_delete_by_consultant_403`（实现口径） | 路由 `response_model=DeleteLeadResponse`、`return DeleteLeadResponse(**svc.delete_lead(...))`；403 响应体无 deleted_at，独立会话读回 deleted_at 仍为 NULL，且无 `lead.delete` 操作日志 |
 | `test_delete_by_supervisor_sets_deleted_at` | 200，物理行仍在、deleted_at 非空 |
 | `test_delete_by_site_owner_allowed` | 会所负责人可删 |
 | `test_delete_writes_operation_log` | operation_logs.action=lead.delete，payload.soft_delete=true |
@@ -76,3 +77,4 @@
 - `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 29566 字节，本次改动后重导出零漂移）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
 - `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
 - `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。
+- `docs/checks/run_offline_checks.py`：离线自检（不需要数据库/外网），36 条 CHECK 全 PASS，末行 `TOTAL=36 FAILED=0`、退出码 0；CI 在 pytest 之前独立执行。
