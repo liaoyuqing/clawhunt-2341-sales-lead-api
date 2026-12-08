@@ -143,7 +143,7 @@ def make_session(
 IAM_TEST_SECRET = TEST_SESSION_SECRET
 
 
-def claims(user_id, role, *, org_id=ORG_A, site_id=SITE_A, scope=("org", "site", "self"), ttl=3600) -> dict:
+def claims(user_id, role, *, org_id=ORG_A, site_id=SITE_A, scope=("org", "site", "self"), ttl=3600, exp=None) -> dict:
     """载荷字典：与 make_session 同口径，供负向用例自己签名。"""
     return {
         "sub": str(user_id),
@@ -151,7 +151,7 @@ def claims(user_id, role, *, org_id=ORG_A, site_id=SITE_A, scope=("org", "site",
         "site": str(site_id),
         "role": role,
         "scope": list(scope),
-        "exp": int(time.time()) + ttl,
+        "exp": int(exp) if exp is not None else int(time.time()) + ttl,
     }
 
 
