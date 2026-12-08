@@ -181,13 +181,13 @@ def test_filter_last_follow_up_range(client, dataset):
 def test_filter_will_recycle_soon(client, db, dataset):
     now = datetime.now(UTC)
     make_lead(db, company_name="边界三天公司", owner_id=CONSULTANT_1, stage="contacted",
-              stage_entered_at=now - timedelta(days=4))
+              stage_entered_at=now - timedelta(days=3))
     resp = _get(client, will_recycle_soon="true")
     assert resp.status_code == 200
     body = resp.json()
     names = [i["company_name"] for i in body["items"]]
-    # 窗口 7 天、要求 0 <= 剩余天数 <= 2 => 停留 (5, 8] 天；b1 停留 6 天（剩 1 天）、a2 停留 5 天（剩 2 天）命中，
-    # 停留 4 天（剩 3 天）与 b2 停留 9 天（已逾期 -2 天）都不命中
+    # 窗口 7 天、剩余天数按完整整天数（向下取整），0 <= days <= 2 => 停留 [4, 7) 天；
+    # b1 停留 6 天（剩 1 天）、a2 停留 5 天（剩 2 天）命中，停留 3 天（剩 4 天）与 b2 逾期 9 天（-2）不命中
     assert set(names) == {"青禾文化传播", "云栖数据服务"}
     assert all(0 <= i["days_to_recycle"] <= 2 for i in body["items"])
     assert all(i["owner_id"] is not None for i in body["items"])
@@ -196,7 +196,7 @@ def test_filter_will_recycle_soon(client, db, dataset):
 def test_filter_will_recycle_soon_excludes_overdue(client, db, dataset):
     now = datetime.now(UTC)
     overdue = make_lead(db, company_name="逾期未回收公司", owner_id=CONSULTANT_1, stage="contacted",
-                        stage_entered_at=now - timedelta(days=9))
+                        stage_entered_at=now - timedelta(days=8.5))
     # 逾期未回收：详情仍返回负的剩余天数，但不属于「未来 2 天内到期」
     detail = client.get(f"{BASE}/{overdue.id}", headers=HEADERS["supervisor"]())
     assert detail.status_code == 200
@@ -205,7 +205,7 @@ def test_filter_will_recycle_soon_excludes_overdue(client, db, dataset):
     assert "逾期未回收公司" not in names
     # 恰好今天到期（剩 0 天）仍命中
     today = make_lead(db, company_name="今天到期公司", owner_id=CONSULTANT_1, stage="contacted",
-                      stage_entered_at=now - timedelta(days=7))
+                      stage_entered_at=now - timedelta(days=6.5))
     names = [i["company_name"] for i in _get(client, will_recycle_soon="true").json()["items"]]
     assert "今天到期公司" in names
     assert client.get(f"{BASE}/{today.id}", headers=HEADERS["supervisor"]()).json()["data"]["days_to_recycle"] == 0
@@ -224,6 +224,14 @@ def test_filter_keyword(client, dataset, kw, expected):
     resp = _get(client, keyword=kw)
     assert resp.status_code == 200
     assert _keys(resp.json(), dataset) == expected
+
+
+@pytest.mark.parametrize("kw", ["%", "_", "%星海%", "\\"])
+def test_keyword_wildcards_are_literal(client, dataset, kw):
+    """% 和 _ 是 LIKE 通配符，用户输入必须当字面量处理，不能把全表带出来。"""
+    resp = _get(client, keyword=kw)
+    assert resp.status_code == 200
+    assert resp.json()["total"] == 0
 
 
 def test_filter_combined(client, dataset):
@@ -334,10 +342,10 @@ def test_missing_identity_401(client, dataset):
 @pytest.mark.parametrize(
     ("case_id", "stage", "age_days", "expected"),
     [
-        ("remaining-2-days", "contacted", 5.0, 2),   # 正好剩 2 天
-        ("remaining-3-days", "contacted", 4.0, 3),   # 正好剩 3 天
-        ("just-under-6-days", "contacted", 1.001, 6),
-        ("under-1-day-ceil-to-1", "contacted", 6.5, 1),  # 不足 1 天向上取整为 1
+        ("remaining-2-days", "contacted", 4.5, 2),   # 剩 2 天 12 小时 -> 2
+        ("remaining-3-days", "contacted", 3.5, 3),   # 剩 3 天 12 小时 -> 3
+        ("remaining-6-days", "contacted", 0.5, 6),   # 剩 6 天 12 小时 -> 6
+        ("under-1-day-floor-to-0", "contacted", 6.5, 0),  # 剩 12 小时按完整整天数算 0
         ("contracting-null", "contracting", 2.0, None),  # 签约中：不参与回收
         ("closed-won-null", "closed_won", 2.0, None),
         ("closed-lost-null", "closed_lost", 2.0, None),
@@ -358,7 +366,7 @@ def test_days_to_recycle_contracting_and_pool_in_list(client, db):
     now = datetime.now(UTC)
     make_lead(db, company_name="签约中公司", owner_id=CONSULTANT_1, stage="contracting", stage_entered_at=now - timedelta(days=6))
     make_lead(db, company_name="公海公司", owner_id=None, stage="new", stage_entered_at=now - timedelta(days=6))
-    make_lead(db, company_name="普通公司", owner_id=CONSULTANT_1, stage="contacted", stage_entered_at=now - timedelta(days=6))
+    make_lead(db, company_name="普通公司", owner_id=CONSULTANT_1, stage="contacted", stage_entered_at=now - timedelta(days=5.5))
     rows = {i["company_name"]: i["days_to_recycle"] for i in _get(client).json()["items"]}
     assert rows["签约中公司"] is None
     assert rows["公海公司"] is None

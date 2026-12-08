@@ -48,6 +48,11 @@ def lead_base_select(principal: Principal) -> Select:
     return stmt
 
 
+def _like_escape(value: str) -> str:
+    """把 LIKE/ILIKE 的通配符转义成字面量（ESCape 字符为反斜杠）。"""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _apply_filters(stmt: Select, f: ListFilters, now: datetime) -> Select:
     if f.stages:
         stmt = stmt.where(Lead.stage.in_(list(f.stages)))
@@ -66,18 +71,27 @@ def _apply_filters(stmt: Select, f: ListFilters, now: datetime) -> Select:
     if f.last_follow_up_to is not None:
         stmt = stmt.where(Lead.last_follow_up_at <= f.last_follow_up_to)
     if f.will_recycle_soon:
-        # 与 days_to_recycle 同一口径：签约前阶段 + 有归属人 + 0 <= 剩余天数 <= 2。
-        # days_to_recycle 是向上取整的整天数：剩余 <= soon 天 <=> 进入阶段时刻 <= now-(window-soon)；
-        # 剩余 > -1 天 <=> days >= 0 <=> 进入阶段时刻 > now-(window+1)，补下界，逾期未回收的行不再命中。
+        # 与 days_to_recycle 同一口径（向下取整的完整整天数）：
+        # days = floor((stage_entered_at + window - now) / 1 天)，要求 0 <= days <= soon
+        # <=> 剩余时长 ∈ [0, (soon+1) 天)
+        # <=> 进入阶段时刻 ∈ [now-window, now-window+soon+1)
+        # 下界含等比“今天内到期”，上界开区间排除刚好多一天的行，逾期行（剩余为负）自然不命中。
         stmt = stmt.where(
             Lead.stage.in_([s.value for s in RECYCLABLE_STAGES]),
             Lead.owner_id.is_not(None),
-            Lead.stage_entered_at > now - timedelta(days=SETTINGS.recycle_window_days + 1),
-            Lead.stage_entered_at <= now - timedelta(days=SETTINGS.recycle_window_days - SETTINGS.recycle_soon_days),
+            Lead.stage_entered_at >= now - timedelta(days=SETTINGS.recycle_window_days),
+            Lead.stage_entered_at
+            < now - timedelta(days=SETTINGS.recycle_window_days - SETTINGS.recycle_soon_days - 1),
         )
     if f.keyword and f.keyword.strip():
-        pattern = f"%{f.keyword.strip()}%"
-        stmt = stmt.where(or_(Lead.company_name.ilike(pattern), Lead.contact_name.ilike(pattern)))
+        # 用户输入里的 % _ \ 必须转义：否则 "%" 会退化成“匹配任意串”，把不该看的行带出来。
+        pattern = f"%{_like_escape(f.keyword.strip())}%"
+        stmt = stmt.where(
+            or_(
+                Lead.company_name.ilike(pattern, escape="\\"),
+                Lead.contact_name.ilike(pattern, escape="\\"),
+            )
+        )
     return stmt
 
 

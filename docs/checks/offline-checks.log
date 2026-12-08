@@ -1,25 +1,25 @@
 [PASS] 剩 7 天整 -> 7 | EXPECTED=7 ACTUAL=7
-[PASS] 7 天 + 1 微秒 -> 8 | EXPECTED=8 ACTUAL=8
-[PASS] 7 天 - 1 微秒 -> 7 | EXPECTED=7 ACTUAL=7
+[PASS] 7 天 + 1 微秒 -> 7（完整整天数，不虚报 8） | EXPECTED=7 ACTUAL=7
+[PASS] 7 天 - 1 微秒 -> 6 | EXPECTED=6 ACTUAL=6
 [PASS] 剩 3 天 -> 3 | EXPECTED=3 ACTUAL=3
 [PASS] 剩 2 天 -> 2 | EXPECTED=2 ACTUAL=2
-[PASS] 不足 1 天（12 小时）-> 1 | EXPECTED=1 ACTUAL=1
+[PASS] 不足 1 天（12 小时）-> 0 | EXPECTED=0 ACTUAL=0
 [PASS] 今天到期（剩 0）-> 0 | EXPECTED=0 ACTUAL=0
-[PASS] 逾期 0.5 天 -> 0 | EXPECTED=0 ACTUAL=0
-[PASS] 逾期 1.5 天 -> -1 | EXPECTED=-1 ACTUAL=-1
+[PASS] 逾期 0.5 天 -> -1 | EXPECTED=-1 ACTUAL=-1
+[PASS] 逾期 1.5 天 -> -2 | EXPECTED=-2 ACTUAL=-2
 [PASS] 公海（owner=None）-> None | EXPECTED=None ACTUAL=None
 [PASS] contracting 及以后 -> None | EXPECTED=None ACTUAL=None
 [PASS] signed -> None | EXPECTED=None ACTUAL=None
 [PASS] closed_lost -> None | EXPECTED=None ACTUAL=None
-[PASS] 旧实现 7 天 + 1 微秒 -> 7（回归点） | EXPECTED=7 ACTUAL=7
-[PASS] 新实现 7 天 + 1 微秒 -> 8（与旧实现差 1 天） | EXPECTED=8 ACTUAL=8
-[PASS] 新旧实现只在该 1 微秒窗口分歧 | EXPECTED=True ACTUAL=True
-[PASS] 7 天整时新旧实现一致 | EXPECTED=7 ACTUAL=7
+[PASS] ceil 口径 7 天 + 1 微秒 -> 8（旧口径，已被批评为虚报） | EXPECTED=8 ACTUAL=8
+[PASS] floor 口径 7 天 + 1 微秒 -> 7（现行口径） | EXPECTED=7 ACTUAL=7
+[PASS] 两个口径只在非整天时分歧 | EXPECTED=True ACTUAL=True
+[PASS] 整天的边界两口径一致 | EXPECTED=7 ACTUAL=7
 [PASS] MICROS_PER_DAY 与 timedelta 一致 | EXPECTED=86400000000 ACTUAL=86400000000
-[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', '71e06788-cadf-4705-aa1b-5d6971cf7485') ACTUAL=('consultant', '71e06788-cadf-4705-aa1b-5d6971cf7485')
-[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'org', 'site', 'self'}) ACTUAL=frozenset({'org', 'site', 'self'})
-[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('d3500d99-30f2-4dd0-b814-79de35d31e39', '360e1323-9230-473c-9192-387db27e6b44') ACTUAL=('d3500d99-30f2-4dd0-b814-79de35d31e39', '360e1323-9230-473c-9192-387db27e6b44')
-[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'site', 'scope', 'sub', 'org', 'exp', 'role'} ACTUAL={'site', 'sub', 'exp', 'org', 'scope', 'role'}
+[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', 'e93b28ec-6126-48de-b8e2-353a808fd39d') ACTUAL=('consultant', 'e93b28ec-6126-48de-b8e2-353a808fd39d')
+[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'org', 'site', 'self'}) ACTUAL=frozenset({'site', 'org', 'self'})
+[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('05806a5f-4926-48f4-8a8c-8a3d2b7d9de8', '4f01c915-20e3-4f0f-9887-184d0a4f9fa1') ACTUAL=('05806a5f-4926-48f4-8a8c-8a3d2b7d9de8', '4f01c915-20e3-4f0f-9887-184d0a4f9fa1')
+[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'exp', 'org', 'site', 'role', 'scope', 'sub'} ACTUAL={'exp', 'org', 'site', 'role', 'scope', 'sub'}
 [PASS] 载荷字段 ⊆ 允许范围 | EXPECTED=True ACTUAL=True
 [PASS] scope 取值 ⊆ allowed | EXPECTED=True ACTUAL=True
 [PASS] 伪造令牌（错误密钥）-> 401 | EXPECTED=401 ACTUAL=401
@@ -30,8 +30,9 @@
 [PASS] role 越界 -> 401 | EXPECTED=401 ACTUAL=401
 [PASS] scope 越界 -> 401 | EXPECTED=401 ACTUAL=401
 [PASS] sub 非 UUID -> 401 | EXPECTED=401 ACTUAL=401
-[PASS] 签名带 = 填充 -> 401 | EXPECTED=401 ACTUAL=401
-[PASS] 签名非规范尾位 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 签名带 = 填充 -> 放行 | EXPECTED='consultant' ACTUAL='consultant'
+[PASS] 尾字符被改 -> 解码字节不同 | EXPECTED=True ACTUAL=True
+[PASS] 签名尾字符被改 -> 401 | EXPECTED=401 ACTUAL=401
 [PASS] 缺省 TTL = 3600 秒 | EXPECTED=3600 ACTUAL=3600
 [PASS] exp 在 TTL 内 -> 通过 | EXPECTED='consultant' ACTUAL='consultant'
 [PASS] exp 超出 TTL（3600+60）-> 401 | EXPECTED=401 ACTUAL=401
@@ -51,11 +52,15 @@
 [PASS] last_follow_up 下界 -> >= | EXPECTED=True ACTUAL=True
 [PASS] last_follow_up 上界 -> <= | EXPECTED=True ACTUAL=True
 [PASS] keyword -> 两列 ILIKE 且用 OR 拼接 | EXPECTED=True ACTUAL=True
+[PASS] keyword -> % 与 _ 转义为字面量 | EXPECTED='50\\%\\_x' ACTUAL='50\\%\\_x'
+[PASS] keyword -> 反斜杠自身也转义 | EXPECTED='a\\\\b' ACTUAL='a\\\\b'
+[PASS] keyword -> 编译后的 ILIKE 带通配符（不改为等值） | EXPECTED=True ACTUAL=True
+[PASS] keyword -> 显式 ESCAPE 子句 | EXPECTED=True ACTUAL=True
 [PASS] will_recycle_soon -> 限定签约前阶段 | EXPECTED=True ACTUAL=True
 [PASS] will_recycle_soon -> 限定有归属人 | EXPECTED=True ACTUAL=True
-[PASS] will_recycle_soon -> 上界 now-(window-soon) | EXPECTED=True ACTUAL=True
-[PASS] will_recycle_soon -> 下界 now-(window+1) | EXPECTED=True ACTUAL=True
+[PASS] will_recycle_soon -> 下界 now-window（含） | EXPECTED=True ACTUAL=True
+[PASS] will_recycle_soon -> 上界 now-(window-soon-1)（不含） | EXPECTED=True ACTUAL=True
 [PASS] will_recycle_soon -> WHERE 里两条时间边界（0 <= 剩余 <= 2） | EXPECTED=2 ACTUAL=2
 
-OFFLINE CHECKS TOTAL=58 FAILED=0
+OFFLINE CHECKS TOTAL=63 FAILED=0
 RESULT: ALL PASS (no database, no network)

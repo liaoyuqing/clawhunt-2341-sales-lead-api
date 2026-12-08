@@ -1,4 +1,4 @@
-"""days_to_recycle 的微秒级边界：旧实现按 int(total_seconds()) 截断会少算 1 天。"""
+"""days_to_recycle 的微秒级边界：向下取整的完整整天数（剩 1 天 12 小时 = 1 天，逾期为负）。"""
 from __future__ import annotations
 
 import uuid
@@ -26,16 +26,16 @@ def _remaining(stage: str, remaining_us: int, owner=OWNER):
     ("case", "remaining_us", "expected"),
     [
         ("remaining-7d-exact", 7 * ONE_DAY_US, 7),
-        ("remaining-7d-plus-1us", 7 * ONE_DAY_US + 1, 8),
-        ("remaining-7d-minus-1us", 7 * ONE_DAY_US - 1, 7),
+        ("remaining-7d-plus-1us", 7 * ONE_DAY_US + 1, 7),
+        ("remaining-7d-minus-1us", 7 * ONE_DAY_US - 1, 6),
         ("remaining-3d-exact", 3 * ONE_DAY_US, 3),
         ("remaining-2d-exact", 2 * ONE_DAY_US, 2),
-        ("remaining-1us", 1, 1),
-        ("remaining-under-1d", 3 * 3600 * 1_000_000, 1),
+        ("remaining-1us", 1, 0),
+        ("remaining-under-1d", 3 * 3600 * 1_000_000, 0),
         ("due-now-zero", 0, 0),
-        ("overdue-half-day", -(12 * 3600 * 1_000_000), 0),
-        ("overdue-1d-12h", -(ONE_DAY_US + 12 * 3600 * 1_000_000), -1),
-        ("overdue-1d-minus-1us", -(ONE_DAY_US - 1), 0),
+        ("overdue-half-day", -(12 * 3600 * 1_000_000), -1),
+        ("overdue-1d-12h", -(ONE_DAY_US + 12 * 3600 * 1_000_000), -2),
+        ("overdue-1d-minus-1us", -(ONE_DAY_US - 1), -1),
         ("overdue-2d-exact", -2 * ONE_DAY_US, -2),
     ],
 )
@@ -52,11 +52,11 @@ def test_days_to_recycle_pool_without_owner_is_null():
     assert _remaining("new", 3 * ONE_DAY_US, owner=None) is None
 
 
-def test_days_to_recycle_sub_second_no_longer_truncated():
-    """回归：旧实现 int(total_seconds()) 在 7 天 + 1 微秒处给 7，新实现给 8。"""
+def test_days_to_recycle_sub_second_is_floored_not_ceiled():
+    """7 天零 1 微秒按「完整整天数」算 7 天（不是 8），与工单口径一致。"""
     entered = NOW + timedelta(microseconds=7 * ONE_DAY_US + 1) - timedelta(days=WINDOW)
     remaining = entered + timedelta(days=WINDOW) - NOW
     assert remaining.total_seconds() * 1_000_000 == 7 * ONE_DAY_US + 1
     assert days_to_recycle(
         stage="intent", owner_id=OWNER, stage_entered_at=entered, now=NOW, window_days=WINDOW
-    ) == 8
+    ) == 7

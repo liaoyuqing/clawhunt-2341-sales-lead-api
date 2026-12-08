@@ -92,26 +92,29 @@ def old_days_at(now: datetime) -> int:
 
 
 check('剩 7 天整 -> 7', 7, days_at(DEADLINE - timedelta(days=7)))
-check('7 天 + 1 微秒 -> 8', 8, days_at(DEADLINE - timedelta(days=7, microseconds=1)))
-check('7 天 - 1 微秒 -> 7', 7, days_at(DEADLINE - timedelta(days=7) + timedelta(microseconds=1)))
+check('7 天 + 1 微秒 -> 7（完整整天数，不虚报 8）', 7, days_at(DEADLINE - timedelta(days=7, microseconds=1)))
+check('7 天 - 1 微秒 -> 6', 6, days_at(DEADLINE - timedelta(days=7) + timedelta(microseconds=1)))
 check('剩 3 天 -> 3', 3, days_at(DEADLINE - timedelta(days=3)))
 check('剩 2 天 -> 2', 2, days_at(DEADLINE - timedelta(days=2)))
-check('不足 1 天（12 小时）-> 1', 1, days_at(DEADLINE - timedelta(hours=12)))
+check('不足 1 天（12 小时）-> 0', 0, days_at(DEADLINE - timedelta(hours=12)))
 check('今天到期（剩 0）-> 0', 0, days_at(DEADLINE))
-check('逾期 0.5 天 -> 0', 0, days_at(DEADLINE + timedelta(hours=12)))
-check('逾期 1.5 天 -> -1', -1, days_at(DEADLINE + timedelta(hours=36)))
+check('逾期 0.5 天 -> -1', -1, days_at(DEADLINE + timedelta(hours=12)))
+check('逾期 1.5 天 -> -2', -2, days_at(DEADLINE + timedelta(hours=36)))
 check('公海（owner=None）-> None', None, days_at(DEADLINE - timedelta(days=3), owner=None))
 check('contracting 及以后 -> None', None, days_at(DEADLINE - timedelta(days=3), stage=LeadStage.CONTRACTING.value))
 check('signed -> None', None, days_at(DEADLINE - timedelta(days=3), stage=LeadStage.SIGNED.value))
 check('closed_lost -> None', None, days_at(DEADLINE - timedelta(days=3), stage=LeadStage.CLOSED_LOST.value))
 
-# 回归点：旧实现把 7 天 + 1 微秒截断成 7 天，新实现给 8 天
-OLD_EDGE = old_days_at(DEADLINE - timedelta(days=7, microseconds=1))
-NEW_EDGE = days_at(DEADLINE - timedelta(days=7, microseconds=1))
-check('旧实现 7 天 + 1 微秒 -> 7（回归点）', 7, OLD_EDGE)
-check('新实现 7 天 + 1 微秒 -> 8（与旧实现差 1 天）', 8, NEW_EDGE)
-check('新旧实现只在该 1 微秒窗口分歧', True, NEW_EDGE - OLD_EDGE == 1)
-check('7 天整时新旧实现一致', 7, old_days_at(DEADLINE - timedelta(days=7)))
+# 口径对照：向上取整（ceil，旧口径）会虚报一天，向下取整（floor，现口径）返回完整整天数
+def ceil_days_at(now):
+    remaining = DEADLINE - now
+    return -(-(remaining // timedelta(microseconds=1)) // MICROS_PER_DAY)
+
+
+check('ceil 口径 7 天 + 1 微秒 -> 8（旧口径，已被批评为虚报）', 8, ceil_days_at(DEADLINE - timedelta(days=7, microseconds=1)))
+check('floor 口径 7 天 + 1 微秒 -> 7（现行口径）', 7, days_at(DEADLINE - timedelta(days=7, microseconds=1)))
+check('两个口径只在非整天时分歧', True, ceil_days_at(DEADLINE - timedelta(days=3, microseconds=1)) - days_at(DEADLINE - timedelta(days=3, microseconds=1)) == 1)
+check('整天的边界两口径一致', 7, days_at(DEADLINE - timedelta(days=7)))
 check('MICROS_PER_DAY 与 timedelta 一致', 86_400_000_000, MICROS_PER_DAY)
 
 # ---------------------------------------------------------------- 2) IAM 契约
@@ -158,11 +161,16 @@ expect_401('缺 exp -> 401', sign({k: v for k, v in good_claims().items() if k !
 expect_401('role 越界 -> 401', sign(good_claims(role='root')))
 expect_401('scope 越界 -> 401', sign(good_claims(scope=['org', 'all'])))
 expect_401('sub 非 UUID -> 401', sign(good_claims(sub='not-a-uuid')))
-# 签名编码歧义：带 '=' 填充、或非规范尾位（解码后字节相同）都必须 401，不能两种写法都放行
-expect_401('签名带 = 填充 -> 401', GOOD + '=')
+# 签名编码：带 '=' 填充与不带填充都是合法 base64url，都必须放行（不能因填充拒掉有效令牌）
+padded = GOOD + '=' * (-len(GOOD.rsplit('.', 1)[1]) % 4)
+check('签名带 = 填充 -> 放行', 'consultant', session_principal(padded).role)
 alt = GOOD.rsplit('.', 1)[1]
 tampered_tail = alt[:-1] + ('B' if alt[-1] != 'B' else 'C')
-expect_401('签名非规范尾位 -> 401', GOOD.rsplit('.', 1)[0] + '.' + tampered_tail)
+# 换掉一个字符会改变解码字节（不是填充差异），必须 401
+import base64 as _b64
+_redecode = _b64.urlsafe_b64decode(tampered_tail + '=' * (-len(tampered_tail) % 4))
+check('尾字符被改 -> 解码字节不同', True, _redecode != _b64.urlsafe_b64decode(alt + '=' * (-len(alt) % 4)))
+expect_401('签名尾字符被改 -> 401', GOOD.rsplit('.', 1)[0] + '.' + tampered_tail)
 # 有效期策略：缺省 3600 秒，可用 IAM_SESSION_TTL_SECONDS 覆盖；超长令牌一律 401
 check('缺省 TTL = 3600 秒', 3600, session_ttl_seconds())
 check('exp 在 TTL 内 -> 通过', 'consultant', session_principal(sign(good_claims(exp=int(time.time()) + 3500))).role)
@@ -241,13 +249,19 @@ check('registered_at 上界 -> <=', True, 'registered_at <=' in filter_sql(regis
 check('last_follow_up 下界 -> >=', True, 'last_follow_up_at >=' in filter_sql(last_follow_up_from=NOW))
 check('last_follow_up 上界 -> <=', True, 'last_follow_up_at <=' in filter_sql(last_follow_up_to=NOW))
 check('keyword -> 两列 ILIKE 且用 OR 拼接', True, 'ILIKE' in filter_sql(keyword='星海') and ' OR ' in filter_sql(keyword='星海'))
+KW_SQL = filter_sql(keyword='50%_x')
+from app.services.leads import _like_escape  # noqa: E402
+check('keyword -> % 与 _ 转义为字面量', '50\\%\\_x', _like_escape('50%_x'))
+check('keyword -> 反斜杠自身也转义', 'a\\\\b', _like_escape('a\\b'))
+check('keyword -> 编译后的 ILIKE 带通配符（不改为等值）', True, 'ILIKE' in KW_SQL and '%' in KW_SQL)
+check('keyword -> 显式 ESCAPE 子句', True, 'ESCAPE' in KW_SQL)
 
 SOON_SQL = filter_sql(will_recycle_soon=True)
 check('will_recycle_soon -> 限定签约前阶段', True, 'stage IN' in SOON_SQL)
 check('will_recycle_soon -> 限定有归属人', True, 'owner_id IS NOT NULL' in SOON_SQL)
-# 窗口 7 天、阈值 2 天：上界 now-5d（= 2026-12-03T09:00Z），下界 now-8d（= 2026-11-30T09:00Z，严格大于）
-check('will_recycle_soon -> 上界 now-(window-soon)', True, "<= '2026-12-03 09:00:00+00:00'" in SOON_SQL)
-check('will_recycle_soon -> 下界 now-(window+1)', True, "> '2026-11-30 09:00:00+00:00'" in SOON_SQL)
+# 窗口 7 天、阈值 2 天（floor 口径）：进入阶段时刻 ∈ [now-7d, now-4d) = [2026-12-01T09:00Z, 2026-12-04T09:00Z)
+check('will_recycle_soon -> 下界 now-window（含）', True, ">= '2026-12-01 09:00:00+00:00'" in SOON_SQL)
+check('will_recycle_soon -> 上界 now-(window-soon-1)（不含）', True, "< '2026-12-04 09:00:00+00:00'" in SOON_SQL)
 SOON_WHERE = SOON_SQL.split('WHERE', 1)[1].split('ORDER BY', 1)[0]
 check('will_recycle_soon -> WHERE 里两条时间边界（0 <= 剩余 <= 2）', 2, SOON_WHERE.count('stage_entered_at'))
 

@@ -112,6 +112,17 @@ def test_forged_session_rejected(client, db):
     assert db.get(Lead, lead.id).deleted_at is None
 
 
+def test_padded_b64url_signature_is_accepted(client, db):
+    """带 '=' 填充的合法签名同样是合法 base64url，不能因此拒掉有效令牌。"""
+    lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
+    token = HEADERS["supervisor"]()["X-Session"]
+    head, payload, sig = token.split(".")
+    padded = sig + "=" * (-len(sig) % 4)
+    assert padded != sig
+    resp = client.delete(f"/api/sales/leads/{lead.id}", headers={"X-Session": f"{head}.{payload}.{padded}"})
+    assert resp.status_code == 200, resp.text
+
+
 def test_expired_session_rejected(client, db):
     """A: 过期令牌 401。"""
     lead = make_lead(db, company_name="星海智联科技", owner_id=CONSULTANT_1)
