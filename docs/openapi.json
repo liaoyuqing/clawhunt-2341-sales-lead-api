@@ -384,6 +384,8 @@
           "intent",
           "contracting",
           "signed",
+          "closed_won",
+          "closed_lost",
           "lost",
           "pool"
         ],
