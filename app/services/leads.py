@@ -66,10 +66,13 @@ def _apply_filters(stmt: Select, f: ListFilters, now: datetime) -> Select:
     if f.last_follow_up_to is not None:
         stmt = stmt.where(Lead.last_follow_up_at <= f.last_follow_up_to)
     if f.will_recycle_soon:
-        # 与 days_to_recycle 同一口径：签约前阶段 + 有归属人 + 距回收 <= 2 天
+        # 与 days_to_recycle 同一口径：签约前阶段 + 有归属人 + 0 <= 剩余天数 <= 2。
+        # days_to_recycle 是向上取整的整天数：剩余 <= soon 天 <=> 进入阶段时刻 <= now-(window-soon)；
+        # 剩余 > -1 天 <=> days >= 0 <=> 进入阶段时刻 > now-(window+1)，补下界，逾期未回收的行不再命中。
         stmt = stmt.where(
             Lead.stage.in_([s.value for s in RECYCLABLE_STAGES]),
             Lead.owner_id.is_not(None),
+            Lead.stage_entered_at > now - timedelta(days=SETTINGS.recycle_window_days + 1),
             Lead.stage_entered_at <= now - timedelta(days=SETTINGS.recycle_window_days - SETTINGS.recycle_soon_days),
         )
     if f.keyword and f.keyword.strip():

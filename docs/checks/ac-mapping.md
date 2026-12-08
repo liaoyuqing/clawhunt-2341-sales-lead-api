@@ -15,7 +15,7 @@
 | `intent_space_type` | `test_filter_intent_space_type` | 场地意向类型匹配 |
 | `registered_at` 区间 | `test_filter_registered_at_range` / `test_filter_registered_from_only` | 闭区间 + 单边 |
 | `last_follow_up_at` 区间 | `test_filter_last_follow_up_range` | 闭区间，NULL 不命中 |
-| `will_recycle_soon` | `test_filter_will_recycle_soon` / `..._false_by_default` | 距回收 ≤2 天（含逾期）命中，<=3 天不命中 |
+| `will_recycle_soon` | `test_filter_will_recycle_soon` / `..._excludes_overdue` / `..._false_by_default` | 0 ≤ 剩余天数 ≤ 2 命中（剩 2 天命中、剩 3 天不命中、已逾期 -2 天不命中） |
 | `keyword` | `test_filter_keyword[星海/苏黎/管理]` | 企业名 + 负责人三处模糊匹配 |
 | 组合筛选 | `test_filter_combined` | 多条件 AND |
 | 数据范围（换角色结果集变化） | `test_scope_role_switch_changes_result_set` / `test_scope_consultant_sees_only_own` / `test_scope_org_isolation` / `test_missing_identity_401` | 顾问 3 条 ⊂ 主管 6 条；跨组织不可见；无身份 401 |

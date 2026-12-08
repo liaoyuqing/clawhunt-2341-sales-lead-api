@@ -5,7 +5,7 @@ docs/checks/behavior-notes.md — 关键行为与判定口径（AC1/AC4/AC5）
 - 回收时刻 = stage_entered_at + RECYCLE_WINDOW_DAYS(默认 7) 天。
 - days_to_recycle = ceil(剩余时长 / 86400)，**精确到微秒的整数运算**（`remaining // timedelta(microseconds=1)` 后 `-(-us // 86_400_000_000)`），不经过 float 除法、也不先截断到秒；因此剩余 7 天整 = 7、7 天 + 1 微秒 = 8、不足 1 天 = 1、恰好到期 = 0、逾期 1.5 天 = -1。
 - 不参与回收：公海线索（owner_id 为空），以及 contracting / signed / lost / closed_won / closed_lost，均返回 null。
-- will_recycle_soon 筛选与同一口径：days_to_recycle <= RECYCLE_SOON_DAYS(默认 2)，SQL 侧用 stage_entered_at <= 当前时间 - 5 天。
+- will_recycle_soon 筛选与同一口径：0 <= days_to_recycle <= RECYCLE_SOON_DAYS(默认 2)，即「尚未到期、且未来 2 天内到期」。SQL 侧按 ceil 语义写两侧边界：stage_entered_at > 当前时间 - (窗口 + 1) 天 且 stage_entered_at <= 当前时间 - (窗口 - 阈值) 天（默认 7/2 即 > now-8 天 且 <= now-5 天）。逾期未回收的行 days_to_recycle 为负数，详情与列表照常返回负数，但不被判为「即将到期」。
 
 ## 2. PATCH 与撞单检测
 - 只有 company_name / uscc / contact_mobile 出现在请求体且与现值不同时才调用撞单检测。

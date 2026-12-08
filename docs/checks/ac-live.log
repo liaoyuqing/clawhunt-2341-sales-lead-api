@@ -1,24 +1,17 @@
-﻿python : INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
-At line:1 char:320
-+ ... E_URL=$env:DATABASE_URL; python docs/checks/live_demo.py 2>&1 | Out-F ...
-+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (INFO  [alembic....PostgresqlImpl.:String) [], RemoteException
-    + FullyQualifiedErrorId : NativeCommandError
- 
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
-INFO  [alembic.runtime.migration] Running upgrade  -> 0001_sales_leads, sales leads: leads, follow-ups, ownership logs,
- operation logs
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_sales_leads, sales leads: leads, follow-ups, ownership logs, operation logs
 [ENV] {"database": "PostgreSQL 16 test instance", "migration": "alembic upgrade head -> 0001_sales_leads"}
 [AC1-filter] {"param": "stage", "query": {"stage": ["new", "intent"]}, "status": 200, "total": 3, "companies": ["青禾文化传播", "白鹭医疗器械", "云栖数据服务"]}
 [AC1-filter] {"param": "source_channel", "query": {"source_channel": "referral"}, "status": 200, "total": 1, "companies": ["云栖数据服务"]}
 [AC1-filter] {"param": "owner_id", "query": {"owner_id": "66666666-6666-4666-8666-666666666666"}, "status": 200, "total": 1, "companies": ["青禾文化传播"]}
 [AC1-filter] {"param": "intent_space_type", "query": {"intent_space_type": "meeting_room"}, "status": 200, "total": 1, "companies": ["云栖数据服务"]}
-[AC1-filter] {"param": "registered_at", "query": {"registered_from": "2026-11-16T17:06:38Z", "registered_to": "2026-12-03T17:06:38Z"}, "status": 200, "total": 3, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务"]}
-[AC1-filter] {"param": "last_follow_up_at", "query": {"last_follow_up_from": "2026-11-30T17:06:38Z", "last_follow_up_to": "2026-12-07T05:06:38Z"}, "status": 200, "total": 4, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务", "星海智联科技"]}
+[AC1-filter] {"param": "registered_at", "query": {"registered_from": "2026-11-17T10:55:44Z", "registered_to": "2026-12-04T10:55:44Z"}, "status": 200, "total": 3, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务"]}
+[AC1-filter] {"param": "last_follow_up_at", "query": {"last_follow_up_from": "2026-12-01T10:55:44Z", "last_follow_up_to": "2026-12-07T22:55:44Z"}, "status": 200, "total": 4, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务", "星海智联科技"]}
 [AC1-filter] {"param": "will_recycle_soon", "query": {"will_recycle_soon": "true"}, "status": 200, "total": 3, "companies": ["青禾文化传播", "云栖数据服务", "星海智联科技"]}
 [AC1-filter] {"param": "keyword", "query": {"keyword": "星海"}, "status": 200, "total": 1, "companies": ["星海智联科技"]}
 [IAM-forged-header] {"status": 403, "detail": "仅主管与会所负责人可删除线索"}
-[IAM-forged-token] {"status": 401, "detail": "会话令牌签名校验失败"}
+[IAM-forged-token] {"status": 401, "detail": "会话令牌签名不匹配"}
 [AC1-filter-owner_id-consultant] {"status": 403, "detail": "owner_id 仅主管及以上可用"}
 [scope] {"consultant_total": 3, "supervisor_total": 5}
 [AC4] {"query": "page_size=100", "status": 200}
@@ -30,7 +23,7 @@ INFO  [alembic.runtime.migration] Running upgrade  -> 0001_sales_leads, sales le
 [patch-weak] {"status": 200, "field": "contact_mobile", "duplicate_check": "weak"}
 [patch-strong] {"status": 409, "field": "company_name", "level": "strong"}
 [AC3] {"role": "consultant", "status": 403, "detail": "仅主管与会所负责人可删除线索"}
-[AC3] {"role": "supervisor", "status": 200, "deleted_at": "2026-12-08 01:06:44.861659+08:00", "row_still_exists": true, "operation_logs": ["lead.update", "lead.delete"]}
+[AC3] {"role": "supervisor", "status": 200, "deleted_at": "2026-12-08 10:55:44.686144+00:00", "row_still_exists": true, "operation_logs": ["lead.update", "lead.delete"]}
 [AC3-after] {"detail_status": 404}
 [AC3-after] {"list_total": 4}
 [cleanup] {"dropped": ["sales_leads", "sales_lead_follow_ups", "sales_lead_ownership_logs", "sales_lead_operation_logs", "alembic_version"]}

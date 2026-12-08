@@ -38,8 +38,8 @@ def days_to_recycle(
 def will_recycle_soon(
     *, stage: str, owner_id, stage_entered_at: datetime, now: datetime, window_days: int, soon_days: int
 ) -> bool:
-    """距自动回收 <= soon_days 天（含已逾期、尚未被回收的）。"""
+    """距自动回收 0 <= 剩余天数 <= soon_days（逾期未回收的不算「即将到期」）。"""
     days = days_to_recycle(
         stage=stage, owner_id=owner_id, stage_entered_at=stage_entered_at, now=now, window_days=window_days
     )
-    return days is not None and days <= soon_days
+    return days is not None and 0 <= days <= soon_days

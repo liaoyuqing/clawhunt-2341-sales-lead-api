@@ -186,10 +186,29 @@ def test_filter_will_recycle_soon(client, db, dataset):
     assert resp.status_code == 200
     body = resp.json()
     names = [i["company_name"] for i in body["items"]]
-    # 窗口 7 天、剩余 <= 2 天 => 阶段停留 >= 5 天；b1 停留 6 天、a2 停留 5 天、b2 停留 9 天命中，停留 4 天的边界不命中
-    assert set(names) == {"青禾文化传播", "云栖数据服务", "南屿餐饮管理"}
-    assert all(i["days_to_recycle"] <= 2 for i in body["items"])
+    # 窗口 7 天、要求 0 <= 剩余天数 <= 2 => 停留 (5, 8] 天；b1 停留 6 天（剩 1 天）、a2 停留 5 天（剩 2 天）命中，
+    # 停留 4 天（剩 3 天）与 b2 停留 9 天（已逾期 -2 天）都不命中
+    assert set(names) == {"青禾文化传播", "云栖数据服务"}
+    assert all(0 <= i["days_to_recycle"] <= 2 for i in body["items"])
     assert all(i["owner_id"] is not None for i in body["items"])
+
+
+def test_filter_will_recycle_soon_excludes_overdue(client, db, dataset):
+    now = datetime.now(UTC)
+    overdue = make_lead(db, company_name="逾期未回收公司", owner_id=CONSULTANT_1, stage="contacted",
+                        stage_entered_at=now - timedelta(days=9))
+    # 逾期未回收：详情仍返回负的剩余天数，但不属于「未来 2 天内到期」
+    detail = client.get(f"{BASE}/{overdue.id}", headers=HEADERS["supervisor"]())
+    assert detail.status_code == 200
+    assert detail.json()["data"]["days_to_recycle"] == -2
+    names = [i["company_name"] for i in _get(client, will_recycle_soon="true").json()["items"]]
+    assert "逾期未回收公司" not in names
+    # 恰好今天到期（剩 0 天）仍命中
+    today = make_lead(db, company_name="今天到期公司", owner_id=CONSULTANT_1, stage="contacted",
+                      stage_entered_at=now - timedelta(days=7))
+    names = [i["company_name"] for i in _get(client, will_recycle_soon="true").json()["items"]]
+    assert "今天到期公司" in names
+    assert client.get(f"{BASE}/{today.id}", headers=HEADERS["supervisor"]()).json()["data"]["days_to_recycle"] == 0
 
 
 def test_filter_will_recycle_soon_false_by_default(client, dataset):
