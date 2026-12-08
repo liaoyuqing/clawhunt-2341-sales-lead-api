@@ -103,7 +103,7 @@ python docs/checks/run_offline_checks.py
 
 ## CI
 
-`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（job 跑在 `python:3.11` 容器内，连接串用 service label 主机名 `postgres:5432`，不做端口映射），依次跑 IAM 契约自检、**离线自检**（`run_offline_checks.py`，不碰数据库，放在迁移与 pytest 之前）、`alembic upgrade head`、导出 OpenAPI 后 `git diff --exit-code docs/openapi.json`（漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
+`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（job 跑在 `python:3.11` 容器内，连接串用 service label 主机名 `postgres:5432`，不做端口映射），依次跑 IAM 契约自检、**离线自检**（`run_offline_checks.py`，不碰数据库，放在迁移与 pytest 之前）、`alembic upgrade head`、`python docs/checks/check_openapi_sync.py`（运行期渲染与仓库内 `docs/openapi.json` 逐字节比较，漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
 
 ## 证据
 

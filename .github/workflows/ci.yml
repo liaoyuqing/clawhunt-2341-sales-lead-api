@@ -40,8 +40,8 @@ jobs:
       - name: alembic upgrade head
         run: alembic upgrade head
       - name: exported OpenAPI must match runtime
-        run: |
-          python -m app.scripts.export_openapi
-          git diff --exit-code docs/openapi.json
+        # 不走 git diff：容器内 job 的 git 属主/可用性检查会让这一步假红，
+        # 这里直接用 python 逐字节比较运行期渲染结果与仓库内产物，语义更严格也更稳。
+        run: python docs/checks/check_openapi_sync.py
       - name: pytest
         run: python -m pytest -q

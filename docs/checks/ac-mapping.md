@@ -75,7 +75,7 @@
 ## 其他交付物校验
 
 - `tests/test_openapi.py::test_openapi_has_four_lead_operations`：四操作均在 OpenAPI 中。
-- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 29566 字节，本次改动后重导出零漂移）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
+- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后工作区无改动；CI 用 `python docs/checks/check_openapi_sync.py` 把运行期渲染结果与仓库内产物逐字节比较（产物 29566 字节，本次改动后重导出零漂移），防止导出产物与代码漂移。
 - `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
 - `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。
 - `docs/checks/run_offline_checks.py`：离线自检（不需要数据库/外网），36 条 CHECK 全 PASS，末行 `TOTAL=36 FAILED=0`、退出码 0；CI 在 pytest 之前独立执行。
