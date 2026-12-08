@@ -77,7 +77,11 @@ set TEST_DATABASE_URL=postgresql+psycopg://postgres:<password>@<db-host>:<db-por
 python -m pytest -v
 ```
 
-本机实测（改造后重跑）：`81 passed, 105.67s`（按模块 5 / 8 / 6 / 16 / 43 / 3），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
+本机实测（改造后重跑）：`81 passed, 104.64s`（按模块 5 / 8 / 6 / 16 / 43 / 3），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
+
+## CI
+
+`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（`127.0.0.1:55432`），依次跑 IAM 契约自检、`alembic upgrade head`、导出 OpenAPI 后 `git diff --exit-code docs/openapi.json`（漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
 
 ## 证据
 
