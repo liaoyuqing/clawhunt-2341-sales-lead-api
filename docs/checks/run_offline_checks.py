@@ -40,6 +40,7 @@ from fastapi import HTTPException  # noqa: E402
 from app.domain import LeadStage  # noqa: E402
 from app.iam import (  # noqa: E402
     ALLOWED_SCOPES,
+    session_ttl_seconds,
     SessionSecretMissing,
     b64u,
     get_current_principal,
@@ -162,6 +163,14 @@ expect_401('签名带 = 填充 -> 401', GOOD + '=')
 alt = GOOD.rsplit('.', 1)[1]
 tampered_tail = alt[:-1] + ('B' if alt[-1] != 'B' else 'C')
 expect_401('签名非规范尾位 -> 401', GOOD.rsplit('.', 1)[0] + '.' + tampered_tail)
+# 有效期策略：缺省 3600 秒，可用 IAM_SESSION_TTL_SECONDS 覆盖；超长令牌一律 401
+check('缺省 TTL = 3600 秒', 3600, session_ttl_seconds())
+check('exp 在 TTL 内 -> 通过', 'consultant', session_principal(sign(good_claims(exp=int(time.time()) + 3500))).role)
+expect_401('exp 超出 TTL（3600+60）-> 401', sign(good_claims(exp=int(time.time()) + 3660)))
+os.environ['IAM_SESSION_TTL_SECONDS'] = '60'
+expect_401('TTL 覆盖为 60 秒后 exp=+120 -> 401', sign(good_claims(exp=int(time.time()) + 120)))
+check('TTL 覆盖生效', 60, session_ttl_seconds())
+os.environ.pop('IAM_SESSION_TTL_SECONDS')
 
 # 未配置密钥：必须抛 SessionSecretMissing（拒绝启动，不退回默认密钥）
 saved_key = os.environ.pop('IAM_SESSION_SECRET')

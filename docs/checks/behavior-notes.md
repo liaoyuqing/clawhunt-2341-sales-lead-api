@@ -36,5 +36,6 @@ docs/checks/behavior-notes.md — 关键行为与判定口径（AC1/AC4/AC5）
 
 ## 7. 配置来源
 
+- 令牌有效期上限由 `IAM_SESSION_TTL_SECONDS` 控制（缺省 3600 秒），`exp - now > TTL` 的令牌一律 401（离线自检有 3 条断言）。
 - 所有运行参数与密钥只从环境变量读取，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，will_recycle_soon 阈值天数）。
 - `.env.example` 列出全部键；`app/settings.py` 只有这两个运行参数，均在 `Settings.from_env()` 里从环境变量读取，无其它硬编码运行参数。

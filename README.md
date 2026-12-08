@@ -35,7 +35,7 @@ uvicorn app.main:app --port 8080
 
 `alembic.ini` 的 `sqlalchemy.url` 留空，连接串只从 `DATABASE_URL` 读取（见 `alembic/env.py`），必须带 `+psycopg` 驱动。
 
-运行参数与密钥**全部**来自环境变量，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，自动回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，`will_recycle_soon` 阈值天数）。`.env.example` 列出全部键。
+运行参数与密钥**全部**来自环境变量，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，自动回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，`will_recycle_soon` 阈值天数）、`IAM_SESSION_TTL_SECONDS`（默认 3600，令牌最长有效期，超长令牌 401）。`.env.example` 列出全部键。
 
 ## 身份与数据范围（S2-IAM 接口桩）
 

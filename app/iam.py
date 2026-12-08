@@ -27,6 +27,8 @@ from fastapi import HTTPException, Request, status
 from .domain import ROLE_RANK, Role
 
 SECRET_ENV = "IAM_SESSION_SECRET"  # 只从这里读密钥，缺省即拒绝启动
+TTL_ENV = "IAM_SESSION_TTL_SECONDS"  # 令牌最长有效期，缺省 3600 秒（可由环境变量覆盖）
+DEFAULT_SESSION_TTL_SECONDS = 3600
 
 SESSION_HEADER = "X-Session"
 
@@ -37,6 +39,20 @@ ALLOWED_SCOPES = frozenset({SCOPE_SELF, SCOPE_SITE, SCOPE_ORG})
 
 class SessionSecretMissing(RuntimeError):
     """缺少 IAM_SESSION_SECRET：拒绝启动，不退回任何默认密钥。"""
+
+
+def session_ttl_seconds() -> int:
+    """令牌最长有效期：默认 3600 秒，可用 IAM_SESSION_TTL_SECONDS 覆盖。"""
+    raw = os.environ.get(TTL_ENV, "").strip()
+    if not raw:
+        return DEFAULT_SESSION_TTL_SECONDS
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError("IAM_SESSION_TTL_SECONDS 必须是整数秒") from exc
+    if value <= 0:
+        raise ValueError("IAM_SESSION_TTL_SECONDS 必须为正数")
+    return value
 
 
 def _session_secret() -> bytes:
@@ -79,8 +95,12 @@ def session_principal(token: str) -> Principal:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="会话令牌签名不匹配")
     try:
         claims = json.loads(b64u_decode(payload))
-        if int(claims.get("exp", 0)) <= int(time.time()):
+        now = int(time.time())
+        exp = int(claims.get("exp", 0))
+        if exp <= now:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="会话令牌已过期")
+        if exp - now > session_ttl_seconds():
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="会话令牌有效期超出策略")
         scopes = frozenset(claims.get("scope") or [SCOPE_SELF])
         if not scopes <= ALLOWED_SCOPES or claims["role"] not in ROLE_RANK:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="会话令牌载荷不合法")

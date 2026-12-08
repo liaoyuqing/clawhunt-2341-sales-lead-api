@@ -79,3 +79,7 @@
 - `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
 - `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。
 - `docs/checks/run_offline_checks.py`：离线自检（不需要数据库/外网），36 条 CHECK 全 PASS，末行 `TOTAL=36 FAILED=0`、退出码 0；CI 在 pytest 之前独立执行。
+
+## 离线自检覆盖（不连库）
+
+- `docs/checks/run_offline_checks.py` 共 58 条：回收天数 9 条微秒边界 + 非回收阶段/null + 旧实现回归、IAM 契约（伪造/过期/篡改/越界/签名带 `=` 填充/非规范尾位/TTL 超长）、以及全部筛选的 SQL 编译断言（`_apply_filters()` 的 SELECT 按 PG 方言带字面量编译后逐条比对 WHERE 片段，will_recycle_soon 断言两条时间边界）。

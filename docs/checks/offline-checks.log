@@ -16,10 +16,10 @@
 [PASS] 新旧实现只在该 1 微秒窗口分歧 | EXPECTED=True ACTUAL=True
 [PASS] 7 天整时新旧实现一致 | EXPECTED=7 ACTUAL=7
 [PASS] MICROS_PER_DAY 与 timedelta 一致 | EXPECTED=86400000000 ACTUAL=86400000000
-[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', '7b8bf690-efed-42d4-91b4-12f6252e9acb') ACTUAL=('consultant', '7b8bf690-efed-42d4-91b4-12f6252e9acb')
-[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'self', 'org', 'site'}) ACTUAL=frozenset({'self', 'org', 'site'})
-[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('9ee19f72-c8eb-431a-833e-87bfbc2b6f57', 'b89dd6a1-7ad4-4749-b756-ce74852290e4') ACTUAL=('9ee19f72-c8eb-431a-833e-87bfbc2b6f57', 'b89dd6a1-7ad4-4749-b756-ce74852290e4')
-[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'scope', 'role', 'org', 'site', 'sub', 'exp'} ACTUAL={'org', 'role', 'scope', 'site', 'sub', 'exp'}
+[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', '71e06788-cadf-4705-aa1b-5d6971cf7485') ACTUAL=('consultant', '71e06788-cadf-4705-aa1b-5d6971cf7485')
+[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'org', 'site', 'self'}) ACTUAL=frozenset({'org', 'site', 'self'})
+[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('d3500d99-30f2-4dd0-b814-79de35d31e39', '360e1323-9230-473c-9192-387db27e6b44') ACTUAL=('d3500d99-30f2-4dd0-b814-79de35d31e39', '360e1323-9230-473c-9192-387db27e6b44')
+[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'site', 'scope', 'sub', 'org', 'exp', 'role'} ACTUAL={'site', 'sub', 'exp', 'org', 'scope', 'role'}
 [PASS] 载荷字段 ⊆ 允许范围 | EXPECTED=True ACTUAL=True
 [PASS] scope 取值 ⊆ allowed | EXPECTED=True ACTUAL=True
 [PASS] 伪造令牌（错误密钥）-> 401 | EXPECTED=401 ACTUAL=401
@@ -32,6 +32,11 @@
 [PASS] sub 非 UUID -> 401 | EXPECTED=401 ACTUAL=401
 [PASS] 签名带 = 填充 -> 401 | EXPECTED=401 ACTUAL=401
 [PASS] 签名非规范尾位 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] 缺省 TTL = 3600 秒 | EXPECTED=3600 ACTUAL=3600
+[PASS] exp 在 TTL 内 -> 通过 | EXPECTED='consultant' ACTUAL='consultant'
+[PASS] exp 超出 TTL（3600+60）-> 401 | EXPECTED=401 ACTUAL=401
+[PASS] TTL 覆盖为 60 秒后 exp=+120 -> 401 | EXPECTED=401 ACTUAL=401
+[PASS] TTL 覆盖生效 | EXPECTED=60 ACTUAL=60
 [PASS] 未设 IAM_SESSION_SECRET -> SessionSecretMissing | EXPECTED='SessionSecretMissing' ACTUAL='SessionSecretMissing'
 [PASS] 只带 X-Role / X-User-Id（无 X-Session）-> 401 | EXPECTED=401 ACTUAL=401
 [PASS] 有效 X-Session + 伪造 X-Role: supervisor -> 仍是 consultant | EXPECTED='consultant' ACTUAL='consultant'
@@ -52,5 +57,5 @@
 [PASS] will_recycle_soon -> 下界 now-(window+1) | EXPECTED=True ACTUAL=True
 [PASS] will_recycle_soon -> WHERE 里两条时间边界（0 <= 剩余 <= 2） | EXPECTED=2 ACTUAL=2
 
-OFFLINE CHECKS TOTAL=53 FAILED=0
+OFFLINE CHECKS TOTAL=58 FAILED=0
 RESULT: ALL PASS (no database, no network)

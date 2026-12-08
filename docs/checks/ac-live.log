@@ -6,8 +6,8 @@ INFO  [alembic.runtime.migration] Running upgrade  -> 0001_sales_leads, sales le
 [AC1-filter] {"param": "source_channel", "query": {"source_channel": "referral"}, "status": 200, "total": 1, "companies": ["云栖数据服务"]}
 [AC1-filter] {"param": "owner_id", "query": {"owner_id": "66666666-6666-4666-8666-666666666666"}, "status": 200, "total": 1, "companies": ["青禾文化传播"]}
 [AC1-filter] {"param": "intent_space_type", "query": {"intent_space_type": "meeting_room"}, "status": 200, "total": 1, "companies": ["云栖数据服务"]}
-[AC1-filter] {"param": "registered_at", "query": {"registered_from": "2026-11-17T11:02:42Z", "registered_to": "2026-12-04T11:02:42Z"}, "status": 200, "total": 3, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务"]}
-[AC1-filter] {"param": "last_follow_up_at", "query": {"last_follow_up_from": "2026-12-01T11:02:42Z", "last_follow_up_to": "2026-12-07T23:02:42Z"}, "status": 200, "total": 4, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务", "星海智联科技"]}
+[AC1-filter] {"param": "registered_at", "query": {"registered_from": "2026-11-17T11:09:23Z", "registered_to": "2026-12-04T11:09:23Z"}, "status": 200, "total": 3, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务"]}
+[AC1-filter] {"param": "last_follow_up_at", "query": {"last_follow_up_from": "2026-12-01T11:09:23Z", "last_follow_up_to": "2026-12-07T23:09:23Z"}, "status": 200, "total": 4, "companies": ["北辰供应链", "白鹭医疗器械", "云栖数据服务", "星海智联科技"]}
 [AC1-filter] {"param": "will_recycle_soon", "query": {"will_recycle_soon": "true"}, "status": 200, "total": 3, "companies": ["青禾文化传播", "云栖数据服务", "星海智联科技"]}
 [AC1-filter] {"param": "keyword", "query": {"keyword": "星海"}, "status": 200, "total": 1, "companies": ["星海智联科技"]}
 [IAM-forged-header] {"status": 403, "detail": "仅主管与会所负责人可删除线索"}
@@ -23,7 +23,7 @@ INFO  [alembic.runtime.migration] Running upgrade  -> 0001_sales_leads, sales le
 [patch-weak] {"status": 200, "field": "contact_mobile", "duplicate_check": "weak"}
 [patch-strong] {"status": 409, "field": "company_name", "level": "strong"}
 [AC3] {"role": "consultant", "status": 403, "detail": "仅主管与会所负责人可删除线索"}
-[AC3] {"role": "supervisor", "status": 200, "deleted_at": "2026-12-08 11:02:42.536688+00:00", "row_still_exists": true, "operation_logs": ["lead.update", "lead.delete"]}
+[AC3] {"role": "supervisor", "status": 200, "deleted_at": "2026-12-08 11:09:23.425428+00:00", "row_still_exists": true, "operation_logs": ["lead.update", "lead.delete"]}
 [AC3-after] {"detail_status": 404}
 [AC3-after] {"list_total": 4}
 [cleanup] {"dropped": ["sales_leads", "sales_lead_follow_ups", "sales_lead_ownership_logs", "sales_lead_operation_logs", "alembic_version"]}
