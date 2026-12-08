@@ -695,6 +695,13 @@
         "title": "ValidationError",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "SessionToken": {
+        "in": "header",
+        "name": "X-Session",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
@@ -954,6 +961,11 @@
             "description": "参数校验失败（含 page_size 超过 100）"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "线索列表（筛选 / 排序 / 分页）",
         "tags": [
           "sales-leads"
@@ -1003,6 +1015,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "删除线索（仅主管与会所负责人；软删除并写操作日志）",
         "tags": [
           "sales-leads"
@@ -1047,6 +1064,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "线索详情（字段 + 阶段停留时长 + 最近 5 条跟进 + 归属日志）",
         "tags": [
           "sales-leads"
@@ -1104,6 +1126,11 @@
             "description": "参数校验失败，或试图修改 registered_at / owner_id / stage"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "编辑线索（改名 / 统一社会信用代码 / 手机号时重跑撞单检测）",
         "tags": [
           "sales-leads"

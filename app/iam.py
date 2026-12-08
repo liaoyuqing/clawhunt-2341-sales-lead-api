@@ -26,6 +26,8 @@ from fastapi import HTTPException, Request, status
 
 from .domain import ROLE_RANK, Role
 
+SESSION_HEADER = "X-Session"
+
 SCOPE_SELF = "self"
 SCOPE_SITE = "site"
 SCOPE_ORG = "org"
