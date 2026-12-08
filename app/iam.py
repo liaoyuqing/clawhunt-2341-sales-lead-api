@@ -68,7 +68,14 @@ def session_principal(token: str) -> Principal:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="会话令牌格式不合法")
     payload, sig = parts[1], parts[2]
     expect = hmac.new(_session_secret(), payload.encode(), hashlib.sha256).digest()
-    if not hmac.compare_digest(b64u(expect), sig):
+    # 先解码成字节再比：避免 base64url 带/不带 '=' 填充造成的字符串不等；
+    # 再用 b64u(got) == sig 强制规范形式（无填充、无多余位），杜绝同一签名两种编码都被接受。
+    try:
+        got = b64u_decode(sig)
+        signature_ok = len(got) == len(expect) and hmac.compare_digest(expect, got) and b64u(got) == sig
+    except (ValueError, TypeError):
+        signature_ok = False
+    if not signature_ok:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="会话令牌签名不匹配")
     try:
         claims = json.loads(b64u_decode(payload))

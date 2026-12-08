@@ -157,6 +157,11 @@ expect_401('缺 exp -> 401', sign({k: v for k, v in good_claims().items() if k !
 expect_401('role 越界 -> 401', sign(good_claims(role='root')))
 expect_401('scope 越界 -> 401', sign(good_claims(scope=['org', 'all'])))
 expect_401('sub 非 UUID -> 401', sign(good_claims(sub='not-a-uuid')))
+# 签名编码歧义：带 '=' 填充、或非规范尾位（解码后字节相同）都必须 401，不能两种写法都放行
+expect_401('签名带 = 填充 -> 401', GOOD + '=')
+alt = GOOD.rsplit('.', 1)[1]
+tampered_tail = alt[:-1] + ('B' if alt[-1] != 'B' else 'C')
+expect_401('签名非规范尾位 -> 401', GOOD.rsplit('.', 1)[0] + '.' + tampered_tail)
 
 # 未配置密钥：必须抛 SessionSecretMissing（拒绝启动，不退回默认密钥）
 saved_key = os.environ.pop('IAM_SESSION_SECRET')
@@ -198,6 +203,44 @@ check('有效 X-Session + 伪造 X-Role: supervisor -> 仍是 consultant', 'cons
       request_role({'x-session': sign(good_claims(role='consultant')), 'x-role': 'supervisor'}))
 check('X-Permissions 头不参与判定 -> 仍 401', 401,
       request_role({'x-permissions': 'lead:delete', 'x-role': 'site_owner'}))
+
+# ---------------------------------------------------------------- 3) 筛选 SQL（不连库：只编译 SQLAlchemy 表达式）
+# 每条筛选在离线态都要有确定性断言：把 _apply_filters 生成的 SELECT 用 PG 方言编译成字面量 SQL，
+# 逐条比对 WHERE 片段，不依赖 PostgreSQL 也能跑。
+from sqlalchemy import select  # noqa: E402
+from sqlalchemy.dialects import postgresql  # noqa: E402
+
+from app.models import Lead  # noqa: E402
+from app.services.leads import ListFilters, _apply_filters  # noqa: E402
+
+NOW = datetime(2026, 12, 8, 9, 0, 0, tzinfo=timezone.utc)
+OWNER = uuid.UUID('44444444-4444-4444-8444-444444444444')
+
+
+def filter_sql(**kw) -> str:
+    stmt = _apply_filters(select(Lead), ListFilters(**kw), NOW)
+    return str(stmt.compile(dialect=postgresql.dialect(), compile_kwargs={'literal_binds': True}))
+
+
+check('无筛选 -> 不产生 WHERE', False, 'WHERE' in filter_sql())
+check('stage 多选 -> IN 两值', True, "stage IN ('new', 'contacted')" in filter_sql(stages=('new', 'contacted')))
+check('source_channel -> 等值', True, "source_channel = 'event'" in filter_sql(source_channel='event'))
+check('owner_id -> 等值 UUID', True, "owner_id = '44444444-4444-4444-8444-444444444444'" in filter_sql(owner_id=OWNER))
+check('intent_space_type -> 等值', True, "intent_space_type = 'office'" in filter_sql(intent_space_type='office'))
+check('registered_at 下界 -> >=', True, 'registered_at >=' in filter_sql(registered_from=NOW))
+check('registered_at 上界 -> <=', True, 'registered_at <=' in filter_sql(registered_to=NOW))
+check('last_follow_up 下界 -> >=', True, 'last_follow_up_at >=' in filter_sql(last_follow_up_from=NOW))
+check('last_follow_up 上界 -> <=', True, 'last_follow_up_at <=' in filter_sql(last_follow_up_to=NOW))
+check('keyword -> 两列 ILIKE 且用 OR 拼接', True, 'ILIKE' in filter_sql(keyword='星海') and ' OR ' in filter_sql(keyword='星海'))
+
+SOON_SQL = filter_sql(will_recycle_soon=True)
+check('will_recycle_soon -> 限定签约前阶段', True, 'stage IN' in SOON_SQL)
+check('will_recycle_soon -> 限定有归属人', True, 'owner_id IS NOT NULL' in SOON_SQL)
+# 窗口 7 天、阈值 2 天：上界 now-5d（= 2026-12-03T09:00Z），下界 now-8d（= 2026-11-30T09:00Z，严格大于）
+check('will_recycle_soon -> 上界 now-(window-soon)', True, "<= '2026-12-03 09:00:00+00:00'" in SOON_SQL)
+check('will_recycle_soon -> 下界 now-(window+1)', True, "> '2026-11-30 09:00:00+00:00'" in SOON_SQL)
+SOON_WHERE = SOON_SQL.split('WHERE', 1)[1].split('ORDER BY', 1)[0]
+check('will_recycle_soon -> WHERE 里两条时间边界（0 <= 剩余 <= 2）', 2, SOON_WHERE.count('stage_entered_at'))
 
 print()
 print('OFFLINE CHECKS TOTAL=%d FAILED=%d' % (TOTAL, FAILED))
