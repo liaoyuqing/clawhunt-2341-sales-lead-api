@@ -26,6 +26,8 @@ from fastapi import HTTPException, Request, status
 
 from .domain import ROLE_RANK, Role
 
+SECRET_ENV = "IAM_SESSION_SECRET"  # 只从这里读密钥，缺省即拒绝启动
+
 SESSION_HEADER = "X-Session"
 
 SCOPE_SELF = "self"
@@ -38,7 +40,7 @@ class SessionSecretMissing(RuntimeError):
 
 
 def _session_secret() -> bytes:
-    value = os.environ.get("IAM_SESSION_SECRET", "")
+    value = os.environ.get(SECRET_ENV, "")
     if not value:
         raise SessionSecretMissing("IAM_SESSION_SECRET is not configured")
     return value.encode()
@@ -50,6 +52,13 @@ def b64u(raw: bytes) -> str:
 
 def b64u_decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def issue_session_token(claims: dict, secret: str) -> str:
+    """按运行期同一套口径签发令牌（网关侧与测试共用）；不校验，只签名。"""
+    payload = b64u(json.dumps(claims, separators=(",", ":")).encode())
+    sig = b64u(hmac.new(secret.encode(), payload.encode(), hashlib.sha256).digest())
+    return "v1.%s.%s" % (payload, sig)
 
 
 def session_principal(token: str) -> Principal:

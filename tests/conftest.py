@@ -140,6 +140,21 @@ def make_session(
     return "v1.%s.%s" % (payload, sig)
 
 
+IAM_TEST_SECRET = TEST_SESSION_SECRET
+
+
+def claims(user_id, role, *, org_id=ORG_A, site_id=SITE_A, scope=("org", "site", "self"), ttl=3600) -> dict:
+    """载荷字典：与 make_session 同口径，供负向用例自己签名。"""
+    return {
+        "sub": str(user_id),
+        "org": str(org_id),
+        "site": str(site_id),
+        "role": role,
+        "scope": list(scope),
+        "exp": int(time.time()) + ttl,
+    }
+
+
 def headers(user_id, role, org_id=ORG_A, site_id=SITE_A) -> dict[str, str]:
     return {"X-Session": make_session(user_id, role, org_id=org_id, site_id=site_id)}
 
