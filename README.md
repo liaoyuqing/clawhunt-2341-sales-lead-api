@@ -58,6 +58,16 @@ client.get("/api/sales/leads", headers={"X-Session": token})
 **真实对接点**：把 `app/iam.py::session_principal` 换成调用 S2-IAM 的 token 解析接口，或在应用启动时
 `app.dependency_overrides[get_current_principal] = <S2-IAM 依赖>`；下游 `require_data_scope()`、`lead_base_select()` 与全部路由不用改。
 
+### 安全模型（令牌内容、信任边界与部署要求）
+
+- **载荷只含内部标识与枚举**：`X-Session` 的载荷是 6 个字段的 JSON——`sub`（用户 UUID）、`org`（组织 UUID）、`site`（会所 UUID）、`role`（`consultant`/`supervisor`/`site_owner` 三值枚举）、`scope`（`self`/`site`/`org` 子集，缺省按最小权限 `self` 处理）、`exp`（过期时间戳）。**不含姓名、手机号、邮箱、身份证等任何个人信息**，也不含企业名称与业务数据；三个 UUID 均为服务内部主键，离开本系统没有含义。
+- **只做完整性保护，不做机密性承诺**：载荷是 urlsafe base64（非加密），持有令牌的人可读出上述字段。这是有意的取舍——JWT 类令牌的通用做法是“签名保完整性、TLS 保传输机密性”，因此本服务不把载荷当秘密，也不在载荷放任何敏感字段；逐字段的授权判断全部在服务端完成，客户端改不动任何一个字节（改一个字节签名即失配）。
+- **HMAC-SHA256 签名**：签名 = HMAC-SHA256(载荷, `IAM_SESSION_SECRET`)，用 `hmac.compare_digest` 做常量时间比较；密钥只从环境变量读、无默认值，缺失即拒绝启动。
+- **只信网关**：服务只读 `X-Session` 一个头，且假定该头由网关在验签后透传；`X-User-Id`/`X-Role`/`X-Permissions` 等客户端可自填的头一律不读（`grep -rniE "x-user-id|x-role" app/` 无命中）。角色、组织、会所、数据范围全部来自验签载荷。
+- **短有效期**：令牌 1 小时过期，`exp` 缺失、非整数、已过期均 401；过期后必须回网关重新签发。
+- **部署要求**：本服务必须部署在内部网络（只允许网关访问，不直接暴露公网），TLS 在网关终止；`IAM_SESSION_SECRET` 只经密钥管理注入，不进仓库、不进日志、不进镜像层。令牌本身不落库、不写审计日志。
+- **演进**：与真实 S2-IAM 联调时补 `iss`/`aud` 校验；如需“载荷对客户端也不可见”，可换成网关侧的引用式令牌（opaque token + 服务端内省），代价是每次请求多一跳校验——本单按参考实现保持自包含令牌，把该取舍写在 `docs/checks/behavior-notes.md`。
+
 ## 其他工单的对接点
 
 - **撞单检测（S3-SALES 撞单服务）**：`app/clients/duplicate_detection.py` 定义 `DuplicateDetectorBase` 协议；
@@ -77,7 +87,7 @@ set TEST_DATABASE_URL=postgresql+psycopg://postgres:<password>@<db-host>:<db-por
 python -m pytest -v
 ```
 
-本机实测（改造后重跑）：`81 passed, 104.64s`（按模块 5 / 8 / 6 / 16 / 43 / 3），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
+本机实测（本次改造后重跑）：`108 passed`（按模块 5 / 13 / 6 / 17 / 44 / 4 / 19，新增 `tests/test_recycle_precision.py` 的 19 条微秒边界用例），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
 
 ## CI
 

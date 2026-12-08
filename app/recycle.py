@@ -2,7 +2,7 @@
 
 规则：签约前阶段（new/contacted/visited/intent）且有归属人的线索，自“进入当前阶段的时刻”
 起算 RECYCLE_WINDOW_DAYS 天（默认 7 天）后未产生新跟进即被自动回收；
-days_to_recycle = 距该回收时刻还剩的整天数（向上取整，今天回收则为 0，已逾期为负数）。
+days_to_recycle = 距该回收时刻还剩的整天数（精确到微秒向上取整，今天回收则为 0，已逾期为负数）。
 公海线索（owner 为空）与 contracting 及之后阶段不参与回收，返回 None。
 """
 from __future__ import annotations
@@ -11,9 +11,19 @@ from datetime import datetime, timedelta
 
 from .domain import is_recyclable
 
+# 一天的微秒数：全程整数微秒运算，不经过 float 除法，也不先截断到秒
+MICROS_PER_DAY = 86_400_000_000
+MICROS = timedelta(microseconds=1)
+
 
 def recycle_deadline(stage_entered_at: datetime, window_days: int) -> datetime:
     return stage_entered_at + timedelta(days=window_days)
+
+
+def _ceil_days(remaining: timedelta) -> int:
+    """把剩余时长换算成向上取整的整天数（精确到微秒）。"""
+    remaining_us = remaining // MICROS  # timedelta 整除得到整数微秒，向下取整
+    return -(-remaining_us // MICROS_PER_DAY)  # 向上取整到整天
 
 
 def days_to_recycle(
@@ -22,7 +32,7 @@ def days_to_recycle(
     if not is_recyclable(stage, owner_id):
         return None
     remaining = recycle_deadline(stage_entered_at, window_days) - now  # 距自动回收剩余的真实时长
-    return -(-int(remaining.total_seconds()) // 86400)
+    return _ceil_days(remaining)
 
 
 def will_recycle_soon(

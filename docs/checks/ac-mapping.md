@@ -1,6 +1,6 @@
 # AC × 用例 × 证据 对照表（pid 2341）
 
-证据文件均在仓库 `docs/checks/` 下：`pytest-verbose.log`（全量 89 passed）、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log`、`pytest-delete-patch.log`（定向输出）、`ac-live.log`（真实 PG16 上的接口实测）、`behavior-notes.md`（判定口径）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
+证据文件均在仓库 `docs/checks/` 下：`pytest-verbose.log`（全量 108 passed）、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log`、`pytest-delete-patch.log`（定向输出）、`ac-live.log`（真实 PG16 上的接口实测）、`behavior-notes.md`（判定口径）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
 
 ## AC1 每个筛选条件至少 1 个用例
 
@@ -22,6 +22,7 @@
 | 排序 | `test_sort_registered_at_both_orders[2]` / `test_sort_stage_both_orders[2]` / `test_sort_last_follow_up_asc_nulls_last` / `test_sort_last_follow_up_desc` / `test_sort_invalid_field_422` | 升/降序完全匹配；NULLS LAST；非法字段 422 |
 | 分页 | `test_pagination_slices` / `test_page_zero_422` | 页码切片无重叠、total_pages 正确 |
 | `days_to_recycle` | `test_days_to_recycle_boundaries[8 组：remaining-2-days / remaining-3-days / just-under-6-days / under-1-day-ceil-to-1 / contracting-null / closed-won-null / closed-lost-null / pool-null]` / `test_days_to_recycle_contracting_and_pool_in_list` / `test_recycle_pure_function_edges` | 剩 2 天=2、剩 3 天=3、不足 1 天=1；contracting、closed_won、closed_lost、公海均为 null |
+| `days_to_recycle` 微秒边界 | `tests/test_recycle_precision.py`（19 条：7 天整 / 7 天 + 1 微秒 / 7 天 - 1 微秒 / 3 天 / 2 天 / 不足 1 天 / 恰好到期 / 逾期 0.5 天 / 逾期 1.5 天 / 五种非回收阶段 / 无归属人） | 精确微秒向上取整：7 天整=7、7 天+1 微秒=8、7 天-1 微秒=7、逾期 0.5 天=0、逾期 1.5 天=-1；旧实现按 `int(total_seconds())` 截断会在 7 天+1 微秒处少算 1 天，`test_days_to_recycle_sub_second_no_longer_truncated` 即为该回归 |
 
 ## AC2 PATCH 改 registered_at 或 stage 返回 422
 
@@ -72,6 +73,6 @@
 ## 其他交付物校验
 
 - `tests/test_openapi.py::test_openapi_has_four_lead_operations`：四操作均在 OpenAPI 中。
-- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 30983 字节，连续两次导出 SHA256 相同）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
+- `tests/test_openapi.py::test_exported_openapi_matches_runtime`：仓库内 `docs/openapi.json` 与运行时 `/openapi.json` 一致。复现：`python -m app.scripts.export_openapi` 后 `git diff --exit-code docs/openapi.json` 无差异（产物 29566 字节，本次改动后重导出零漂移）；CI `.github/workflows/ci.yml` 同样执行该两步，防止导出产物与代码漂移。
 - `tests/test_lead_detail.py`：详情字段、阶段停留时长（3 天 2 小时 → stay_days=3、stay_hours=74~75）、最近 5 条跟进倒序、归属日志。
 - `tests/test_duplicate_local.py`：默认撞单检测实现（2 字段命中 strong、1 字段 weak、排除自身）与依赖可替换。
