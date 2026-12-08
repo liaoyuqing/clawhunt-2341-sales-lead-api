@@ -1,7 +1,11 @@
 """测试夹具：只连 TEST_DATABASE_URL 指向的真实 PostgreSQL 16，绝不回落到 SQLite。"""
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import os
+import time
 import sys
 import uuid
 from dataclasses import dataclass
@@ -15,10 +19,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
-
-# 测试用会话签名密钥：只用于本套件签发/校验令牌，不进入仓库其他位置
-IAM_TEST_SECRET = "conftest-test-session-secret-only"
-os.environ["IAM_SESSION_SECRET"] = IAM_TEST_SECRET
 
 if not TEST_URL:
     pytest.skip(
@@ -38,10 +38,10 @@ from sqlalchemy import create_engine, delete, insert, text  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
 from app.clients.duplicate_detection import ConflictLevel, DuplicateCheckResult  # noqa: E402
-from app.deps import get_detector
-from app.iam import issue_session_token  # noqa: E402
+from app.deps import get_detector  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import Base, FollowUp, Lead, LeadChangeLog  # noqa: E402
+from app.iam import b64u  # 与运行期同一套 urlsafe-base64
 
 ORG_A = uuid.UUID("11111111-1111-4111-8111-111111111111")
 ORG_B = uuid.UUID("22222222-2222-4222-8222-222222222222")
@@ -79,7 +79,7 @@ def engine():
     yield eng
     Base.metadata.drop_all(eng)
     with eng.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS sales_lead_operation_logs, sales_lead_ownership_logs, sales_lead_follow_ups, sales_leads, alembic_version CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
     eng.dispose()
 
 
@@ -119,23 +119,29 @@ def db(session_factory):
         yield s
 
 
-def claims(user_id, role, org_id=ORG_A, site_id=SITE_A, **extra) -> dict:
-    payload = {
+TEST_SESSION_SECRET = "test-secret-32-bytes-xxxxxxxx"
+os.environ.setdefault("IAM_SESSION_SECRET", TEST_SESSION_SECRET)
+
+
+def make_session(
+    user_id, role, org_id=ORG_A, site_id=SITE_A, scope=("org", "site", "self"), ttl=3600, secret=None
+) -> str:
+    """现签一枚 v1.载荷.HMAC-SHA256 令牌；密钥与运行期一致。"""
+    payload = b64u(json.dumps({
         "sub": str(user_id),
         "org": str(org_id),
         "site": str(site_id),
         "role": role,
-        "scopes": ["self"] if role == "consultant" else ["org"],
-        "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp()),
-    }
-    payload.update(extra)
-    return payload
+        "scope": list(scope),
+        "exp": int(time.time()) + ttl,
+    }, separators=(",", ":")).encode())
+    key = (secret or os.environ["IAM_SESSION_SECRET"]).encode()
+    sig = b64u(hmac.new(key, payload.encode(), hashlib.sha256).digest())
+    return "v1.%s.%s" % (payload, sig)
 
 
-def headers(user_id, role, org_id=ORG_A, site_id=SITE_A, **extra) -> dict[str, str]:
-    """只放一个已验签的会话令牌；X-User-Id / X-Role 这类身份头本服务不读。"""
-    token = issue_session_token(claims(user_id, role, org_id, site_id, **extra), IAM_TEST_SECRET)
-    return {"X-Session": token}
+def headers(user_id, role, org_id=ORG_A, site_id=SITE_A) -> dict[str, str]:
+    return {"X-Session": make_session(user_id, role, org_id=org_id, site_id=site_id)}
 
 
 HEADERS = {
@@ -203,5 +209,5 @@ def add_follow_up(db: Session, lead: Lead, *, minutes_ago: int, content: str = "
 
 __all__ = [
     "ORG_A", "ORG_B", "SITE_A", "SUPERVISOR", "OWNER_ROLE", "CONSULTANT_1", "CONSULTANT_2",
-    "HEADERS", "headers", "claims", "IAM_TEST_SECRET", "make_lead", "add_ownership_log", "add_follow_up", "insert",
+    "HEADERS", "headers", "make_lead", "add_ownership_log", "add_follow_up", "insert",
 ]
