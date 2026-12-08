@@ -77,7 +77,7 @@ set TEST_DATABASE_URL=postgresql+psycopg://postgres:<password>@<db-host>:<db-por
 python -m pytest -v
 ```
 
-本机实测（改造后重跑）：`81 passed, 1 warning in 105.67s`（按模块 5 / 8 / 6 / 16 / 43 / 3），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
+本机实测（改造后重跑）：`81 passed, 105.67s`（按模块 5 / 8 / 6 / 16 / 43 / 3），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
 
 ## 证据
 
