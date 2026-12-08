@@ -12,9 +12,9 @@ class LeadStage(StrEnum):
     # 签约中以及之后的阶段不再参与自动回收
     CONTRACTING = "contracting"
     SIGNED = "signed"
+    CLOSED_WON = "closed_won"  # 签约成交
+    CLOSED_LOST = "closed_lost"  # 明确流失
     LOST = "lost"
-    CLOSED_WON = "closed_won"  # 已成交（contracting 之后的终态）
-    CLOSED_LOST = "closed_lost"  # 已流失（contracting 之后的终态）
     POOL = "pool"  # 公海线索
 
 
