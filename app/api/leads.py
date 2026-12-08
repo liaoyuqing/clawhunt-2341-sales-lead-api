@@ -24,12 +24,12 @@ from ..services import leads as svc
 from ..settings import SETTINGS
 
 # 只为在 OpenAPI 里声明鉴权方式；真正的校验在 get_current_principal 里做
-bearer_session = APIKeyHeader(name=SESSION_HEADER, scheme_name="SessionToken", auto_error=False)
+session_token_header = APIKeyHeader(name=SESSION_HEADER, scheme_name="SessionToken", auto_error=False)
 
 router = APIRouter(
     prefix="/api/sales/leads",
     tags=["sales-leads"],
-    dependencies=[Security(bearer_session)],
+    dependencies=[Security(session_token_header)],
 )
 
 IsoDate = Annotated[datetime, Query(description="ISO 8601 时间，含时区")]
