@@ -112,6 +112,20 @@ def test_filter_owner_id_consultant_forbidden(client, dataset):
     assert "owner_id" in resp.json()["detail"]
 
 
+def test_filter_owner_id_consultant_other_empty_when_mode_empty(client, dataset, monkeypatch):
+    """OWNER_FILTER_FORBIDDEN_MODE=empty 时改为 200 + 空集（工单「仅主管及以上可用」的另一种合规读法）。"""
+    from dataclasses import replace
+    import app.services.leads as leads_mod
+    monkeypatch.setattr(leads_mod, "SETTINGS", replace(leads_mod.SETTINGS, owner_filter_forbidden_mode="empty"))
+    resp = _get(client, "consultant_1", owner_id=CONSULTANT_2)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["items"] == [] and body["total"] == 0 and body["total_pages"] == 0
+    # 自筛不受影响，仍能看到自己的数据
+    ok = _get(client, "consultant_1", owner_id=CONSULTANT_1)
+    assert ok.status_code == 200 and ok.json()["total"] == 3
+
+
 def test_filter_owner_id_consultant_self_allowed(client, dataset):
     resp = _get(client, "consultant_1", owner_id=CONSULTANT_1)
     assert resp.status_code == 200

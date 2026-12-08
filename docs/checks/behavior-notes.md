@@ -39,3 +39,7 @@ docs/checks/behavior-notes.md — 关键行为与判定口径（AC1/AC4/AC5）
 - 令牌有效期上限由 `IAM_SESSION_TTL_SECONDS` 控制（缺省 3600 秒），`exp - now > TTL` 的令牌一律 401（离线自检有 3 条断言）。
 - 所有运行参数与密钥只从环境变量读取，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，will_recycle_soon 阈值天数）。
 - `.env.example` 列出全部键；`app/settings.py` 只有这两个运行参数，均在 `Settings.from_env()` 里从环境变量读取，无其它硬编码运行参数。
+
+## owner_id 的两种合规读法
+
+工单写「owner_id（仅主管及以上可用）」。默认实现把「不可用」表达为显式 403（`OWNER_FILTER_FORBIDDEN_MODE=403`），避免顾问靠响应差异探测他人归属；若买方希望「可用性」体现为不返回数据，设 `OWNER_FILTER_FORBIDDEN_MODE=empty`，同一处判据改为 200 + 空集（`items=[]`、`total=0`），数据范围层与角色层分工不变。两条路径各有用例：`test_filter_owner_id_consultant_forbidden`、`test_filter_owner_id_consultant_other_empty_when_mode_empty`；非法取值启动即 `ValueError`。

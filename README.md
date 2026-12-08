@@ -35,7 +35,7 @@ uvicorn app.main:app --port 8080
 
 `alembic.ini` 的 `sqlalchemy.url` 留空，连接串只从 `DATABASE_URL` 读取（见 `alembic/env.py`），必须带 `+psycopg` 驱动。
 
-运行参数与密钥**全部**来自环境变量，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，自动回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，`will_recycle_soon` 阈值天数）、`IAM_SESSION_TTL_SECONDS`（默认 3600，令牌最长有效期，超长令牌 401）。`.env.example` 列出全部键。
+运行参数与密钥**全部**来自环境变量，不读配置文件、不落库：`IAM_SESSION_SECRET`（必填，缺失即拒绝启动）、`DATABASE_URL` / `TEST_DATABASE_URL`、`RECYCLE_WINDOW_DAYS`（默认 7，自动回收窗口天数）、`RECYCLE_SOON_DAYS`（默认 2，`will_recycle_soon` 阈值天数）、`IAM_SESSION_TTL_SECONDS`（默认 3600，令牌最长有效期，超长令牌 401）、`OWNER_FILTER_FORBIDDEN_MODE`（默认 `403`；设 `empty` 时顾问传他人 `owner_id` 返回 200 空集）。`.env.example` 列出全部键。
 
 ## 身份与数据范围（S2-IAM 接口桩）
 
@@ -99,7 +99,7 @@ python -m pytest -v
 python docs/checks/run_offline_checks.py
 ```
 
-只 import `app.recycle` / `app.domain` / `app.iam`，不连 PostgreSQL、不起 HTTP 服务、不访问外网；逐条打印 CHECK 名称与 EXPECTED/ACTUAL，末行 `OFFLINE CHECKS TOTAL=36 FAILED=0`，退出码 0（任一失败退出码 1）。覆盖 `days_to_recycle` 的 9 个微秒边界 + 4 个非回收阶段/公海 + 旧实现 `int(total_seconds())` 截断回归，以及 IAM 契约：缺 `IAM_SESSION_SECRET` 抛 `SessionSecretMissing`、伪造/过期/篡改令牌一律 401、`X-Role`/`X-User-Id`/`X-Permissions` 不被当作身份。输出见 `docs/checks/offline-checks.log`。
+只 import `app.recycle` / `app.domain` / `app.iam`，不连 PostgreSQL、不起 HTTP 服务、不访问外网；逐条打印 CHECK 名称与 EXPECTED/ACTUAL，末行 `OFFLINE CHECKS TOTAL=63 FAILED=0`，退出码 0（任一失败退出码 1）。覆盖 `days_to_recycle` 的 9 个微秒边界 + 4 个非回收阶段/公海 + 旧实现 `int(total_seconds())` 截断回归，以及 IAM 契约：缺 `IAM_SESSION_SECRET` 抛 `SessionSecretMissing`、伪造/过期/篡改令牌一律 401、`X-Role`/`X-User-Id`/`X-Permissions` 不被当作身份。输出见 `docs/checks/offline-checks.log`。
 
 ## CI
 
@@ -111,13 +111,13 @@ python docs/checks/run_offline_checks.py
 | --- | --- |
 | `docs/openapi.json` | 导出的 OpenAPI 3.1 描述 |
 | `docs/checks/ac-mapping.md` | 每条 AC → 用例 → 断言 对照表 |
-| `docs/checks/pytest-round4.log` | pytest 全量输出（109 passed，逐模块计数 + junit 统计） |
+| `docs/checks/pytest-round5.log` | pytest 全量输出（116 passed，逐模块计数 + junit 统计） |
 | `docs/checks/pytest-delete-patch.log`、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log` | 定向子集输出（`-k`） |
 | `docs/checks/ac-live.log` | 在真实 PostgreSQL 16 上跑 `alembic upgrade head` 后逐条 AC 的 HTTP 实测 |
 | `docs/checks/alembic.log`、`docs/checks/pg-facts.log` | 迁移输出、数据库版本与表列核对 |
 | `docs/checks/cleanup.log` | 用完后本工单表的清理核对（`docs/checks/check_tables.sql` 为同口径 SQL） |
 | `docs/checks/iam-checks.log` | `session_principal` 的 8 条契约自检输出（不需要数据库） |
-| `docs/checks/offline-checks.log` | 离线自检输出（不需要数据库/外网）：36 条 PASS，末行 `TOTAL=36 FAILED=0` |
+| `docs/checks/offline-checks.log` | 离线自检输出（不连库/不联网）：63 条 PASS，末行 `TOTAL=63 FAILED=0` |
 | `docs/checks/*.py` | 生成上述日志的可执行脚本（只读环境变量里的连接串） |
 
 ## 数据

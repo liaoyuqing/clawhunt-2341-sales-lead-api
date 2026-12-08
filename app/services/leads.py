@@ -136,12 +136,19 @@ def to_item(lead: Lead, now: datetime) -> dict:
 def list_leads(session: Session, principal: Principal, f: ListFilters) -> dict:
     if f.page_size > MAX_PAGE_SIZE:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="page_size 不超过 100")
-    if f.owner_id is not None and not principal.is_supervisor_or_above:
-        # 顾问传 owner_id：只允许按自己查，否则 403（不静默忽略，避免越权探测）
-        if f.owner_id != principal.user_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="owner_id 仅主管及以上可用")
+    consultant_other = (
+        f.owner_id is not None
+        and not principal.is_supervisor_or_above
+        and f.owner_id != principal.user_id
+    )
+    if consultant_other and SETTINGS.owner_filter_forbidden_mode == "403":
+        # 顾问传别人的 owner_id：默认显式 403（不静默忽略，避免越权探测）
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="owner_id 仅主管及以上可用")
     now = utcnow()
     base = _apply_filters(lead_base_select(principal), f, now)
+    if consultant_other:
+        # OWNER_FILTER_FORBIDDEN_MODE=empty：改为返回空集（仍保持 200 与完整响应结构）
+        base = base.where(Lead.id.is_(None))
     total = session.execute(select(func.count()).select_from(base.subquery())).scalar_one()
     stmt = _order_by(base, f.sort_by, f.order).offset((f.page - 1) * f.page_size).limit(f.page_size)
     leads = list(session.execute(stmt).scalars())
