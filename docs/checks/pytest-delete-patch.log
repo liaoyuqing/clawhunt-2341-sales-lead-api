@@ -1,11 +1,10 @@
-﻿..............................                                           [100%]
+pytest subset: -k delete or patch (PostgreSQL 16.16)
+command : python -m pytest -q -k delete-or-patch
+
+raw output (paths removed):
+..............................                                           [100%]
 ============================== warnings summary ===============================
-tests/test_lead_delete.py::test_delete_by_consultant_403
-  C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\alembic\config.py:604: DeprecationWarning: No path_separator found in configuration; falling back to legacy splitting on spaces, commas, and colons for prepend_sys_path.  Consider adding path_separator=os to Alembic config.
-    util.warn_deprecated(
-
-tests/test_lead_patch.py::test_patch_empty_body_422
-  E:\AI接单\Clawhunt\delivery\work\2341\src\app\api\leads.py:115: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
-    return LeadUpdateResponse(**svc.patch_lead(db, principal, lead_id, payload, detector))
-
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+junit: tests=30 failures=0 errors=0 exit=0

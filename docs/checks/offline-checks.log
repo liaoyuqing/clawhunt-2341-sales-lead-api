@@ -16,10 +16,10 @@
 [PASS] 新旧实现只在该 1 微秒窗口分歧 | EXPECTED=True ACTUAL=True
 [PASS] 7 天整时新旧实现一致 | EXPECTED=7 ACTUAL=7
 [PASS] MICROS_PER_DAY 与 timedelta 一致 | EXPECTED=86400000000 ACTUAL=86400000000
-[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', '9469dced-c973-4312-92d7-def57cb101a2') ACTUAL=('consultant', '9469dced-c973-4312-92d7-def57cb101a2')
-[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'org', 'self', 'site'}) ACTUAL=frozenset({'org', 'self', 'site'})
-[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('8f101080-fa26-4337-ac4e-15aa99bdb882', '3a6b00f4-b5e0-4b08-8179-5d3da0efaacb') ACTUAL=('8f101080-fa26-4337-ac4e-15aa99bdb882', '3a6b00f4-b5e0-4b08-8179-5d3da0efaacb')
-[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'org', 'exp', 'role', 'site', 'scope', 'sub'} ACTUAL={'org', 'exp', 'role', 'site', 'scope', 'sub'}
+[PASS] 合法令牌 -> 角色与 sub 一致 | EXPECTED=('consultant', '7f4c0bb1-2a8a-4699-bc02-7b1c42985930') ACTUAL=('consultant', '7f4c0bb1-2a8a-4699-bc02-7b1c42985930')
+[PASS] 合法令牌 -> data_scopes | EXPECTED=frozenset({'site', 'self', 'org'}) ACTUAL=frozenset({'site', 'self', 'org'})
+[PASS] 合法令牌 -> org/site 与载荷一致 | EXPECTED=('9817ece3-7e29-4aa5-a6cc-0ef2cc5d6375', 'd4c403ad-0d64-4c65-8443-63d5854aea70') ACTUAL=('9817ece3-7e29-4aa5-a6cc-0ef2cc5d6375', 'd4c403ad-0d64-4c65-8443-63d5854aea70')
+[PASS] 载荷只含 6 个内部字段（无姓名/手机号等个人信息） | EXPECTED={'sub', 'role', 'scope', 'exp', 'site', 'org'} ACTUAL={'sub', 'role', 'scope', 'site', 'exp', 'org'}
 [PASS] 载荷字段 ⊆ 允许范围 | EXPECTED=True ACTUAL=True
 [PASS] scope 取值 ⊆ allowed | EXPECTED=True ACTUAL=True
 [PASS] 伪造令牌（错误密钥）-> 401 | EXPECTED=401 ACTUAL=401

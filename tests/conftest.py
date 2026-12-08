@@ -119,7 +119,7 @@ def db(session_factory):
         yield s
 
 
-TEST_SESSION_SECRET = "test-secret-32-bytes-xxxxxxxx"
+TEST_SESSION_SECRET = "test-secret-32-bytes-fixed"
 os.environ.setdefault("IAM_SESSION_SECRET", TEST_SESSION_SECRET)
 
 

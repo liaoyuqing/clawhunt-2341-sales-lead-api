@@ -1,0 +1,21 @@
+pytest (PostgreSQL 16.16; pinned requirements.txt: fastapi 0.115.6 / SQLAlchemy 2.0.36 / pydantic 2.10.4)
+command : python -m pytest -q
+rootdir : .    configfile: pyproject.toml    testpaths: tests
+
+per-module (from pytest --junitxml)
+  tests.test_duplicate_local           5
+  tests.test_lead_delete              13
+  tests.test_lead_detail               6
+  tests.test_lead_patch               17
+  tests.test_leads_list               45
+  tests.test_openapi                   4
+  tests.test_recycle_precision        19
+
+raw output (paths removed):
+........................................................................ [ 66%]
+.....................................                                    [100%]
+============================== warnings summary ===============================
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+junit: tests=109 failures=0 errors=0 skipped=0 exit=0

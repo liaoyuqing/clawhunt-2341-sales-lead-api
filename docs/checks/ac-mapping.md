@@ -1,6 +1,6 @@
 # AC × 用例 × 证据 对照表（pid 2341）
 
-证据文件均在仓库 `docs/checks/` 下：`pytest-verbose.log`（全量 108 passed）、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log`、`pytest-delete-patch.log`（定向输出）、`ac-live.log`（真实 PG16 上的接口实测）、`behavior-notes.md`（判定口径）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
+证据文件均在仓库 `docs/checks/` 下：`pytest-round4.log`（全量 109 passed，含逐模块计数与 junit 统计）、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log`、`pytest-delete-patch.log`（定向输出）、`ac-live.log`（真实 PG16 上的接口实测）、`behavior-notes.md`（判定口径）、`alembic.log`、`pg-facts.log`、`cleanup.log`。
 
 ## AC1 每个筛选条件至少 1 个用例
 

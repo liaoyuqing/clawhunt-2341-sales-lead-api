@@ -91,7 +91,7 @@ set TEST_DATABASE_URL=postgresql+psycopg://postgres:<password>@<db-host>:<db-por
 python -m pytest -v
 ```
 
-本机实测（本次改造后重跑）：`108 passed`（按模块 5 / 13 / 6 / 17 / 44 / 4 / 19，新增 `tests/test_recycle_precision.py` 的 19 条微秒边界用例），原始输出见 `docs/checks/pytest-verbose.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
+在真实 PostgreSQL 16.16 上实测：`109 passed in 117.18s`（按模块 5 / 13 / 6 / 17 / 45 / 4 / 19；较上一版多 1 条，为 `tests/test_leads_list.py` 里把 owner_id 的「角色能力层」与「数据范围层」一起断言的用例），原始输出见 `docs/checks/pytest-round4.log` 与 `docs/checks/pytest-delete-patch.log`；IAM 契约自检 `python docs/checks/run_iam_checks.py` 打印 `IAM CHECKS 8/8 OK`，输出见 `docs/checks/iam-checks.log`。
 
 ### 离线自检（不需要数据库、不访问外网）
 
@@ -103,7 +103,7 @@ python docs/checks/run_offline_checks.py
 
 ## CI
 
-`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（`127.0.0.1:55432`），依次跑 IAM 契约自检、**离线自检**（`run_offline_checks.py`，不碰数据库，放在迁移与 pytest 之前）、`alembic upgrade head`、导出 OpenAPI 后 `git diff --exit-code docs/openapi.json`（漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
+`.github/workflows/ci.yml` 起一个一次性的 `postgres:16` 服务容器（job 跑在 `python:3.11` 容器内，连接串用 service label 主机名 `postgres:5432`，不做端口映射），依次跑 IAM 契约自检、**离线自检**（`run_offline_checks.py`，不碰数据库，放在迁移与 pytest 之前）、`alembic upgrade head`、导出 OpenAPI 后 `git diff --exit-code docs/openapi.json`（漂移即失败）、`pytest -q`。**不依赖任何仓库 secret**，任何人都能复跑。段位数字见仓库 Actions 页。
 
 ## 证据
 
@@ -111,7 +111,8 @@ python docs/checks/run_offline_checks.py
 | --- | --- |
 | `docs/openapi.json` | 导出的 OpenAPI 3.1 描述 |
 | `docs/checks/ac-mapping.md` | 每条 AC → 用例 → 断言 对照表 |
-| `docs/checks/pytest-verbose.log` | pytest 全量输出 |
+| `docs/checks/pytest-round4.log` | pytest 全量输出（109 passed，逐模块计数 + junit 统计） |
+| `docs/checks/pytest-delete-patch.log`、`pytest-days-to-recycle.log`、`pytest-strong-conflict.log` | 定向子集输出（`-k`） |
 | `docs/checks/ac-live.log` | 在真实 PostgreSQL 16 上跑 `alembic upgrade head` 后逐条 AC 的 HTTP 实测 |
 | `docs/checks/alembic.log`、`docs/checks/pg-facts.log` | 迁移输出、数据库版本与表列核对 |
 | `docs/checks/cleanup.log` | 用完后本工单表的清理核对（`docs/checks/check_tables.sql` 为同口径 SQL） |

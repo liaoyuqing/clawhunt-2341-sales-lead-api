@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-os.environ.setdefault("IAM_SESSION_SECRET", "test-secret-32-bytes-xxxxxxxx")
+os.environ.setdefault("IAM_SESSION_SECRET", "test-secret-32-bytes-fixed")
 
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
@@ -32,6 +32,13 @@ from app.iam import (  # noqa: E402
     get_current_principal,
     session_principal,
 )
+
+# Windows 控制台默认 GBK，先固定 UTF-8，避免打印中文时 UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8')  # type: ignore[attr-defined]
+    except (AttributeError, ValueError):
+        pass
 
 SECRET = os.environ["IAM_SESSION_SECRET"].encode()
 SUB = str(uuid.uuid4())
@@ -70,7 +77,7 @@ def main() -> int:
     ok += 1
     print("[1/8] 合法令牌 -> Principal 字段与载荷一致")
 
-    expect_401("错误密钥", sign(good_claims(), secret=b"another-secret-32-bytes-xxxxxxxx"))
+    expect_401("错误密钥", sign(good_claims(), secret=b"another-secret-32-bytes-fixed"))
     expect_401("已过期", sign(good_claims(exp=int(time.time()) - 1)))
     expect_401("缺 exp", sign({k: v for k, v in good_claims().items() if k != "exp"}))
     expect_401("篡改载荷", sign(good_claims()) .rsplit(".", 1)[0] + "." + b64u(b"x" * 32))

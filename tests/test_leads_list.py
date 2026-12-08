@@ -118,6 +118,32 @@ def test_filter_owner_id_consultant_self_allowed(client, dataset):
     assert resp.json()["total"] == 3
 
 
+def test_owner_id_filter_role_gate_is_separate_from_data_scope(client, dataset):
+    """owner_id 的角色门槛与数据范围过滤是互相独立的两层。
+
+    第一层（角色门槛，工单口径）：能不能「按负责人筛选」。
+    第二层（数据范围）：能看到谁的数据。
+    顾问按别人筛选时，第一层直接 403，请求不会走到第二层，
+    所以响应是 403 错误而不是 200 + 空结果集——这正是两层分工的证据。
+    """
+    # 主管可用：数据范围是全量，按负责人筛选后命中该负责人名下全部线索
+    supervisor_view = _get(client, "supervisor", owner_id=CONSULTANT_2)
+    assert supervisor_view.status_code == 200
+    assert _keys(supervisor_view.json(), dataset) == {"b1", "b2"}
+
+    # 顾问按自己筛选：放行，且结果与「不带 owner_id 时的数据范围结果」逐条相同
+    own_view = _get(client, "consultant_1", owner_id=CONSULTANT_1)
+    scope_only = _get(client, "consultant_1")
+    assert own_view.status_code == 200
+    assert own_view.json()["total"] == 3
+    assert [i["id"] for i in own_view.json()["items"]] == [i["id"] for i in scope_only.json()["items"]]
+
+    # 顾问按别人筛选：角色门槛拦下（403），不是数据范围收敛出来的空集（200 + total=0）
+    denied = _get(client, "consultant_1", owner_id=CONSULTANT_2)
+    assert denied.status_code == 403
+    assert "owner_id" in denied.json()["detail"]
+
+
 # ---------------- 筛选：intent_space_type ----------------
 def test_filter_intent_space_type(client, dataset):
     resp = _get(client, intent_space_type="meeting_room")

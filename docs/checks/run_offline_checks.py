@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 # 强制覆盖而不是 setdefault：离线自检必须确定性，不能继承外部 IAM_SESSION_SECRET 配置
-OFFLINE_SIGNING_KEY = "offline-check-signing-key-32-bytes-xxxx"
+OFFLINE_SIGNING_KEY = "offline-check-signing-key-32-bytes-fixed"
 os.environ["IAM_SESSION_SECRET"] = OFFLINE_SIGNING_KEY
 
 # Windows 控制台默认 GBK，先固定 UTF-8，避免打印中文/⊆ 等字符时 UnicodeEncodeError
@@ -148,7 +148,7 @@ check('载荷只含 6 个内部字段（无姓名/手机号等个人信息）',
 check('载荷字段 ⊆ 允许范围', True, claims_keys <= {'sub', 'org', 'site', 'role', 'scope', 'exp'})
 check('scope 取值 ⊆ allowed', True, frozenset(json.loads(base64.urlsafe_b64decode(GOOD.split('.')[1] + '=='))['scope']) <= ALLOWED_SCOPES)
 
-expect_401('伪造令牌（错误密钥）-> 401', sign(good_claims(), 'another-signing-key-32-bytes-0000'))
+expect_401('伪造令牌（错误密钥）-> 401', sign(good_claims(), 'another-signing-key-32-bytes-fixed'))
 expect_401('过期令牌 -> 401', sign(good_claims(exp=int(time.time()) - 1)))
 expect_401('篡改签名 -> 401', GOOD.rsplit('.', 1)[0] + '.' + b64u(b'x' * 32))
 tampered_payload = b64u(json.dumps(good_claims(role='supervisor'), separators=(',', ':')).encode())

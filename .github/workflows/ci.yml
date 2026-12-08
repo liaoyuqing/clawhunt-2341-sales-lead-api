@@ -2,36 +2,37 @@ name: ci
 
 on:
   push:
-  pull_request:
+    pull_request:
 
 jobs:
   openapi-and-tests:
     runs-on: ubuntu-latest
-    # 不需要任何仓库 secret 也能跑：口令只用于 CI 内一次性的 postgres:16 服务容器，
-    # 容器随 job 销毁；不用 5432 端口避免与运行器上已有的 PG 抢占。
+    # job 本身跑在容器里：GitHub Actions 的 service container 在「job 跑在容器中」时
+    # 按 service label 解析主机名（官方文档 create-postgresql-service-containers：
+    # "The hostname of the PostgreSQL service is the label you configured"），
+    # 所以连接串用 label 主机名，不用回环地址，也不用把端口映射到 runner。
+    container: python:3.11
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: ci_only_password
           POSTGRES_DB: ci_sales
-        ports:
-          - 55432:5432
         options: >-
           --health-cmd pg_isready
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://postgres:ci_only_password@127.0.0.1:55432/ci_sales
-      TEST_DATABASE_URL: postgresql+psycopg://postgres:ci_only_password@127.0.0.1:55432/ci_sales
+      DATABASE_URL: postgresql+psycopg://postgres:ci_only_password@postgres:5432/ci_sales
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:ci_only_password@postgres:5432/ci_sales
       IAM_SESSION_SECRET: ci-only-session-secret-32-bytes
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install -r requirements.txt
+      - name: install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
       - name: IAM contract self-check
         run: python docs/checks/run_iam_checks.py
       - name: offline self-check (no database, no network)
